@@ -7,7 +7,7 @@ import { emergencyLink } from "../../components/EmergencyId";
 import { near } from "../../components/EmergencyDirectory";
 import { HospitalMap } from "../../components/HospitalMap";
 import { timeAgo } from "../../components/NotificationBell";
-import { Card, DemoTag, localDay, MetricTile, StatusPill, words } from "../../components/PartnerUI";
+import { Card, DemoTag, localDay, MetricTile, StatusPill, visitTime, words } from "../../components/PartnerUI";
 import { gpsWords } from "../../components/mapTiles";
 import { BetterCare, cardRow, careSuggestions, EmergencyStrip, HospitalCard, outlineButton, PhotoBand, RecordsBanner, SearchBox, SectionHead, ServiceTiles } from "../../components/Sections";
 import { useApiResource } from "../../components/StatusViews";
@@ -192,7 +192,7 @@ export function PatientHome({ user, data, loaded, gps, activeTrip, activeBooking
           tone="bg-sc-success/10 text-sc-success"
           value={number(upcoming.length)}
           label="Upcoming appointments"
-          note={upcoming[0] ? `Next: ${upcoming[0].appointment_date}, ${upcoming[0].slot_time}` : "Nothing booked"}
+          note={upcoming[0] ? `Next: ${visitTime(upcoming[0])}` : "Nothing booked"}
           onClick={() => go("appointments")}
         >
           <Sparkline values={countByBucket(halfYear, appointments.map((a) => a.created_at).filter(Boolean))} color="var(--sc-chart-2)" />

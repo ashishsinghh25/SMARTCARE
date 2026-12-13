@@ -38,6 +38,7 @@ Use a demo account, or create your own on the registration page. The password of
 | Ambulance driver | `demo.driver@example.org` |
 | Lab | `demo.lab@example.org` |
 | Pharmacy | `demo.pharmacy@example.org` |
+| Operator of the demo ambulances | `demo.fleet@example.org` |
 
 After 10 wrong passwords for one account within 10 minutes, the server asks you to wait. This protects against password guessing.
 
@@ -72,11 +73,21 @@ If the picture does not connect, use the messages or the phone number in the roo
 
 ## 5. Try the live ambulance demonstration
 
-1. As the patient, open **Ambulance Tracking** and choose **Live fleet demonstration**.
-2. Choose a pickup point from the list, or click on the map.
-3. Choose **Request the nearest demo ambulance**. The map shows the route, the arrival time and every step until the hospital.
+**As the patient: book and follow**
 
-All ambulances on this page are simulated and marked DEMO GPS. Nobody is contacted. Your super admin can start, pause and reset the demonstration, and change the number of vehicles and the speed, under **Demo ambulances** in the admin dashboard.
+1. Open **Ambulance Tracking**.
+2. Choose **Book ambulance** (the browser asks for your location), a pickup point from the list, or a place on the map.
+3. Choose one of the free ambulances. The nearest one is first, with its distance and arrival time.
+4. Choose **Continue**, read the summary, then choose **Confirm demo booking**.
+5. Follow the ambulance on the map: route, speed, distance, arrival time and every step until the hospital.
+
+**As the operator: control the simulation**
+
+1. Sign in as `demo.fleet@example.org`. A super admin finds the same page under **Demo ambulances**.
+2. **Pause**, **Start** and **Reset** control the movement. **Start test bookings** shows several trips at once.
+3. Under **Vehicles**, choose an ambulance to take it out of service. Under **Simulation**, change the number of ambulances, the area and the speed.
+
+All ambulances on these pages are simulated and marked DEMO GPS. Nobody is contacted, and no medical help is sent.
 
 ## 6. Emergency QR code
 

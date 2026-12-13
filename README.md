@@ -34,6 +34,17 @@ SMARTCARE is a full-stack AI-powered healthcare ecosystem built for **Android (K
 ## Online video visits
 Video runs directly between the two browsers (WebRTC). On one computer or a simple home network it works without any setup. Many mobile and office networks also need a relay server (TURN): put its address and login into the `WEBRTC_TURN_...` lines of `.env` (see `.env.example`). Until then System Status shows `NOT_CONFIGURED`, and the room offers messages and a phone number instead. Browsers allow camera and microphone only on `localhost` or on an `https://` address.
 
+## Demo ambulances: book one and follow it
+20 simulated ambulances drive on real roads around Sapthagiri NPS University. **They are not real vehicles, and a booking sends no medical help. In an emergency in India, call 112.**
+1. Start the simulation: sign in as `demo.fleet@example.org`. It normally runs already (the button says **Pause**). If not, choose **Start**.
+2. Book: sign in as `demo.patient@example.org`, open **Ambulance Tracking**, choose **Book ambulance** or a pickup point, choose an ambulance, then **Confirm demo booking**.
+3. Follow it: the map moves every 2 seconds and shows the route, the arrival time and every step until the hospital.
+
+Details: [docs/user_manual.md](docs/user_manual.md), section 5. Addresses for programs: [docs/api_documentation.md](docs/api_documentation.md).
+
+## Pictures of hospitals
+The cards show the place of each hospital on the map. To show your own photo of a hospital instead, put it into `web/src/assets/hospitals/` (see the README there). Use only photos that you took or may use.
+
 ## Nationwide Hospital & Staff Registry
 SMARTCARE supports provenance-backed hospital and public staff imports without generating records. Review [the sourced hospital registry guide](docs/nationwide_hospital_database.md) before importing: each record needs an authorized source URL and source-provided ID, imports remain unverified until separately reviewed, and ABDM/NMC/State Council access may require authorization. The current six sample facilities remain labelled `SIMULATED`; no genuine nationwide dataset is bundled or implied.
 
@@ -58,6 +69,9 @@ These accounts are fictional (`SIMULATED DEMONSTRATION DATA`): `example.org` e-m
 - Ambulance Driver: `demo.driver@example.org`
 - Diagnostic Centre Admin: `demo.lab@example.org`
 - Pharmacy Admin: `demo.pharmacy@example.org`
+- Operator of the demo ambulances: `demo.fleet@example.org` (controls only the simulated ambulances)
+
+Five fictional doctors can be booked as the patient: Dr. Vikram Rao (cardiology, also online visits), Dr. Priya Sharma (cardiology), Dr. Rohan Mehta (neurology), Dr. Aishwarya Nair (dermatology) and Dr. Vivek Reddy (general medicine). They are marked SIMULATED DEMO, and their portraits are drawings.
 
 There is **no public Super Admin account**. Create your own private one (the password is typed hidden and never stored in a file):
 ```powershell

@@ -351,60 +351,61 @@ export function LiveAmbulanceMap({
 
       {showHud && (
         <>
-          {/* Top-left live telemetry badge */}
-          <div className="pointer-events-none absolute left-3 top-3 z-[400] flex flex-wrap items-center gap-2">
-            <div className="pointer-events-auto inline-flex items-center gap-2 rounded-full border border-sc-border bg-sc-surface/90 px-3 py-1.5 text-[12px] font-semibold shadow-sm backdrop-blur-md">
-              <span className="relative flex h-2 w-2">
-                {/* Pulse only when the signal is live; amber = stale, red = lost, grey = no GPS yet. */}
-                {trip?.signal === "LIVE" && <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500 opacity-75" />}
-                <span className={`relative inline-flex h-2 w-2 rounded-full ${
-                  trip?.signal === "LIVE" ? "bg-emerald-500" : trip?.signal === "STALE" ? "bg-amber-500" : trip?.signal === "LOST" ? "bg-red-500" : "bg-slate-400"
-                }`} />
-              </span>
-              <Radio className="h-3.5 w-3.5 text-sc-primary" />
-              <span>{trip ? gpsWords(trip.gps_label) || "DEMO GPS (simulated)" : fleetLabel(ambulances)}</span>
+          {/* Signal on the left, map buttons on the right; on a narrow map the buttons go below. */}
+          <div className="pointer-events-none absolute inset-x-3 top-3 z-[400] flex flex-wrap items-start justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="pointer-events-auto inline-flex items-center gap-2 rounded-full border border-sc-border bg-sc-surface/90 px-3 py-1.5 text-[12px] font-semibold shadow-sm backdrop-blur-md">
+                <span className="relative flex h-2 w-2">
+                  {/* Pulse only when the signal is live; amber = stale, red = lost, grey = no GPS yet. */}
+                  {trip?.signal === "LIVE" && <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500 opacity-75" />}
+                  <span className={`relative inline-flex h-2 w-2 rounded-full ${
+                    trip?.signal === "LIVE" ? "bg-emerald-500" : trip?.signal === "STALE" ? "bg-amber-500" : trip?.signal === "LOST" ? "bg-red-500" : "bg-slate-400"
+                  }`} />
+                </span>
+                <Radio className="h-3.5 w-3.5 text-sc-primary" />
+                <span>{trip ? gpsWords(trip.gps_label) || "DEMO GPS (simulated)" : fleetLabel(ambulances)}</span>
+              </div>
+              {onSelectPickup && !trip && (
+                <div className="rounded-full border border-sc-border bg-sc-surface/90 px-3 py-1.5 text-[12px] font-medium text-sc-muted shadow-sm backdrop-blur-md">
+                  Click the map to set the pickup point
+                </div>
+              )}
             </div>
-            {onSelectPickup && !trip && (
-              <div className="rounded-full border border-sc-border bg-sc-surface/90 px-3 py-1.5 text-[12px] font-medium text-sc-muted shadow-sm backdrop-blur-md">
-                Click the map to set the pickup point
+
+            {interactive && (
+              <div className="pointer-events-auto ml-auto flex items-center gap-1.5">
+                {onLocateMe && (
+                  <button
+                    type="button"
+                    onClick={onLocateMe}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-sc-border bg-sc-surface/90 px-2.5 py-1.5 text-[12px] font-bold text-sc-primary shadow-sm backdrop-blur-md hover:bg-sc-surface"
+                  >
+                    <Crosshair className="h-3 w-3" /> My location
+                  </button>
+                )}
+                {trip && (
+                  <button
+                    type="button"
+                    onClick={() => setFollowUnit((v) => !v)}
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-[12px] font-semibold shadow-sm backdrop-blur-md transition ${
+                      followUnit
+                        ? "border-sc-primary bg-sc-primary text-white"
+                        : "border-sc-border bg-sc-surface/90 text-sc-text hover:bg-sc-surface"
+                    }`}
+                  >
+                    <Navigation className="h-3 w-3" /> Follow
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={fitMapToContent}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-sc-border bg-sc-surface/90 px-2.5 py-1.5 text-[12px] font-semibold text-sc-text shadow-sm backdrop-blur-md hover:bg-sc-surface"
+                >
+                  <LocateFixed className="h-3 w-3" /> Show all
+                </button>
               </div>
             )}
           </div>
-
-          {/* Top-right map controls */}
-          {interactive && (
-            <div className="absolute right-3 top-3 z-[400] flex items-center gap-1.5">
-              {onLocateMe && (
-                <button
-                  type="button"
-                  onClick={onLocateMe}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-sc-border bg-sc-surface/90 px-2.5 py-1.5 text-[12px] font-bold text-sc-primary shadow-sm backdrop-blur-md hover:bg-sc-surface"
-                >
-                  <Crosshair className="h-3 w-3" /> My location
-                </button>
-              )}
-              {trip && (
-                <button
-                  type="button"
-                  onClick={() => setFollowUnit((v) => !v)}
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-[12px] font-semibold shadow-sm backdrop-blur-md transition ${
-                    followUnit
-                      ? "border-sc-primary bg-sc-primary text-white"
-                      : "border-sc-border bg-sc-surface/90 text-sc-text hover:bg-sc-surface"
-                  }`}
-                >
-                  <Navigation className="h-3 w-3" /> Follow
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={fitMapToContent}
-                className="inline-flex items-center gap-1.5 rounded-full border border-sc-border bg-sc-surface/90 px-2.5 py-1.5 text-[12px] font-semibold text-sc-text shadow-sm backdrop-blur-md hover:bg-sc-surface"
-              >
-                <LocateFixed className="h-3 w-3" /> Show all
-              </button>
-            </div>
-          )}
 
           {/* Bottom-left telemetry readout */}
           {activeLat != null && activeLng != null && (

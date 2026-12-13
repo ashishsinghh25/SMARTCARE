@@ -67,13 +67,21 @@ Base URL: `http://localhost:5000`
 
 ## Live fleet demonstration (`/api/demo-fleet`)
 Only simulated ambulances, marked SIMULATED_DEMO and DEMO GPS. They have their own collections (`demo_fleet`, `demo_fleet_bookings`) and never mix with real vehicles or bookings.
+Operator = Super Admin or the demo account `demo.fleet@example.org`.
+- `GET /api/demo-fleet/public` (no sign-in): the moving ambulances for the home page, without drivers and bookings
+- `GET /api/demo-fleet/units/<id>/route` (no sign-in): the road that a free ambulance follows
 - `GET /api/demo-fleet` (signed in): every vehicle with its place right now. A vehicle on somebody else's trip is listed without its position.
 - `GET /api/demo-fleet/options`: pickup points and hospitals to choose from
-- `GET /api/demo-fleet/bookings`: own demonstrations; the Super Admin sees all
-- `POST /api/demo-fleet/bookings` (patient) {lat, lng, label, destination_id}: assigns the nearest free vehicle
-- `POST /api/demo-fleet/bookings/<id>/cancel` (owner or Super Admin)
-- `POST /api/demo-fleet/control` (Super Admin) {action}: enable, disable, start, pause, resume, reset
-- `PATCH /api/demo-fleet/settings` (Super Admin): size, radius_km, speed
+- `POST /api/demo-fleet/nearby` {lat, lng}: free ambulances with road distance and arrival time
+- `GET /api/demo-fleet/bookings`: own demonstrations; an operator sees all
+- `POST /api/demo-fleet/bookings` (patient) {lat, lng, label, destination_id, ambulance_id}: books this vehicle, or the nearest free one
+- `POST /api/demo-fleet/bookings/<id>/cancel` (owner or operator) {reason}
+- `POST /api/demo-fleet/bookings/<id>/next-step` (operator)
+- `POST /api/demo-fleet/test-bookings` (operator) {count}
+- `POST /api/demo-fleet/control` (operator) {action}: enable, disable, start, pause, resume, reset
+- `PATCH /api/demo-fleet/settings` (operator): size, radius_km, speed
+- `PATCH /api/demo-fleet/units/<id>` (operator) {status}: available, out_of_service
+- Socket.IO: `demo_fleet_watch` {token} and `demo_fleet_leave`; the server answers with `demo_fleet` every 2 seconds, made for this viewer only
 - Positions are calculated from the clock when somebody asks. No program runs in the background.
 
 ## Care Ecosystem, Notifications & Admin (`/api/...`)
