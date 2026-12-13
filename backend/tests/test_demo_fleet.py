@@ -506,6 +506,21 @@ def test_the_router_is_asked_once_for_all_ambulances(monkeypatch):
     assert rows == [{"seconds": 120.4, "metres": 900.0}, None]
     assert seen[0][0].endswith("/table/v1/driving/77.50000,13.10000;77.60000,13.20000;77.40000,13.00000") and seen[0][1]["destinations"] == "2"
 
+    # The first router is silent: the second one is asked, and stays the first choice from then on.
+    monkeypatch.setattr(osm_service, "_good_router", "")
+    seen.clear()
+
+    def first_is_silent(url, **kw):
+        seen.append(url)
+        if url.startswith(settings.OSRM_BASE_URL):
+            raise module.requests.ConnectTimeout("no answer")
+        return Answer()
+
+    monkeypatch.setattr(module.requests, "get", first_is_silent)
+    for _ in range(2):
+        assert osm_service.travel_table([(13.1, 77.5), (13.2, 77.6)], (13.0, 77.4))[0]["metres"] == 900.0
+    assert [url.split("/table")[0] for url in seen] == [settings.OSRM_BASE_URL, *["https://routing.openstreetmap.de/routed-car"] * 2]
+
     def broken(*_, **__):
         raise module.requests.ConnectionError("no network")
 

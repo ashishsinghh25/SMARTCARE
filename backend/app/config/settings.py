@@ -137,6 +137,8 @@ class Settings:
     OSM_NOMINATIM_URL: str = os.getenv("OSM_NOMINATIM_URL", "https://nominatim.openstreetmap.org")
     OSM_ROUTING_PROVIDER: str = os.getenv("OSM_ROUTING_PROVIDER", "osrm")  # "osrm" | "openrouteservice" | "fallback"
     OSRM_BASE_URL: str = os.getenv("OSRM_BASE_URL", "https://router.project-osrm.org")
+    # Asked when the first router does not answer. {vehicle} becomes car, bike or foot.
+    OSRM_FALLBACK_URLS: list[str] = [u.strip() for u in os.getenv("OSRM_FALLBACK_URLS", "https://routing.openstreetmap.de/routed-{vehicle}").split(",") if u.strip()]
     ORS_API_KEY: str = os.getenv("ORS_API_KEY", "")
     OSM_USER_AGENT: str = os.getenv("OSM_USER_AGENT", "SMARTCARE-Healthcare-Platform/1.0")
 

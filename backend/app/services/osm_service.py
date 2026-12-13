@@ -80,6 +80,7 @@ class OpenStreetMapService:
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._cache: dict[str, tuple[float, Any]] = {}
+        self._good_router = ""  # the road router that answered last
         self._last_nominatim_call = 0.0
         self._usage = {
             "overpass_calls": 0,
@@ -387,6 +388,29 @@ class OpenStreetMapService:
             "is_mock_data": True,
         }
 
+    def ask_osrm(self, question: str, profile: str = "driving", params: Optional[dict[str, str]] = None, timeout: float = 5) -> dict[str, Any]:
+        """One question to a road router. The routers are asked in turn until one answers; that one is asked first next time."""
+        routers = [settings.OSRM_BASE_URL, *settings.OSRM_FALLBACK_URLS]
+        routers.sort(key=lambda url: url != self._good_router)
+        problem: Exception = ValueError("no road router is set up")
+        for url in routers:
+            base = url.replace("{vehicle}", {"foot": "foot", "bike": "bike"}.get(profile, "car")).rstrip("/")
+            try:
+                resp = requests.get(
+                    f"{base}/{question.replace('{profile}', profile)}",
+                    params=params,
+                    headers={"User-Agent": settings.OSM_USER_AGENT},
+                    timeout=(min(3.05, timeout), timeout),
+                )
+                resp.raise_for_status()
+                answer = resp.json()
+            except (requests.RequestException, ValueError) as exc:
+                problem = exc
+                continue
+            self._good_router = url
+            return answer
+        raise problem
+
     def travel_table(self, origins: list[tuple[float, float]], destination: tuple[float, float]) -> Optional[list[Optional[dict[str, float]]]]:
         """Driving time and road distance from many places to one, with a single question to the router.
 
@@ -397,14 +421,7 @@ class OpenStreetMapService:
         try:
             with self._lock:
                 self._usage["routing_calls"] += 1
-            resp = requests.get(
-                f"{settings.OSRM_BASE_URL.rstrip('/')}/table/v1/driving/{points}",
-                params={"destinations": str(len(origins)), "annotations": "duration,distance"},
-                headers={"User-Agent": settings.OSM_USER_AGENT},
-                timeout=5,
-            )
-            resp.raise_for_status()
-            data = resp.json()
+            data = self.ask_osrm(f"table/v1/{{profile}}/{points}", params={"destinations": str(len(origins)), "annotations": "duration,distance"})
             rows = [(data["durations"][i][0], data["distances"][i][0]) for i in range(len(origins))]
             integration_health.record("routing", True, "The OSRM road router answered")
             return [{"seconds": float(s), "metres": float(m)} if s is not None and m is not None else None for s, m in rows]
@@ -455,15 +472,9 @@ class OpenStreetMapService:
             try:
                 with self._lock:
                     self._usage["routing_calls"] += 1
-                url = f"{settings.OSRM_BASE_URL.rstrip('/')}/route/v1/{profile}/{origin_lng},{origin_lat};{dest_lng},{dest_lat}"
-                resp = requests.get(
-                    url,
-                    params={"overview": "full", "geometries": "geojson", "alternatives": "true"},
-                    headers={"User-Agent": settings.OSM_USER_AGENT},
-                    timeout=8,
-                )
-                resp.raise_for_status()
-                routes = resp.json().get("routes") or []
+                question = f"route/v1/{{profile}}/{origin_lng},{origin_lat};{dest_lng},{dest_lat}"
+                answer = self.ask_osrm(question, profile, {"overview": "full", "geometries": "geojson", "alternatives": "true"}, timeout=6)
+                routes = answer.get("routes") or []
                 if routes:
                     r0 = routes[0]
                     distance_meters = int(round(r0.get("distance") or distance_meters))

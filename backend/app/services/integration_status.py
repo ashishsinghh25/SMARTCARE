@@ -28,6 +28,7 @@ from app.services import ai_service, consultation_service, integration_health, o
 from app.services.abdm_hfr_service import abdm_hfr_client
 from app.services.firebase_service import firebase_gw
 from app.services.object_storage import StorageError, check_storage, storage_problem
+from app.services.osm_service import osm_service
 
 logger = logging.getLogger("smartcare.integrations")
 
@@ -62,7 +63,11 @@ def _check_map_search() -> None:
 def _check_routing() -> None:
     if settings.OSM_ROUTING_PROVIDER == "osrm":
         # A fixed public place (Vidhana Soudha, Bengaluru): never the position of a person.
-        _get("routing", f"{settings.OSRM_BASE_URL.rstrip('/')}/nearest/v1/driving/77.5907,12.9797", "The OSRM road router answered")
+        try:
+            osm_service.ask_osrm("nearest/v1/{profile}/77.5907,12.9797")
+            integration_health.record("routing", True, "The OSRM road router answered")
+        except (requests.RequestException, ValueError) as err:
+            integration_health.record("routing", False, f"The last test failed: {integration_health.reason(err)}")
     elif settings.OSM_ROUTING_PROVIDER == "openrouteservice" and settings.ORS_API_KEY:
         _get(
             "routing",
