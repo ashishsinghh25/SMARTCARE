@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ChevronDown, Home, LogOut, MapPin, Menu, Phone, Search, ShieldAlert, UserCog, X } from "lucide-react";
-import { useAuth } from "../context/AuthContext";
+import { effectiveRole, useAuth } from "../context/AuthContext";
 import { BrandMark, TAGLINE } from "./Brand";
 import { NotificationBell, useDismiss } from "./NotificationBell";
 import { ThemeSwitch } from "./ThemeToggle";
@@ -12,6 +12,7 @@ const ROLE_LABELS = {
   hospital_admin: "Hospital administrator",
   hospital_staff: "Hospital staff",
   ambulance_driver: "Ambulance driver",
+  fleet_operator: "Demo fleet operator",
   diagnostic_admin: "Diagnostic centre",
   pharmacy_admin: "Pharmacy",
   super_admin: "Super admin",
@@ -99,6 +100,7 @@ function SidePanel({ navItems, activeTab, onSelect, onLogout, showEmergency }) {
 function ProfileMenu({ user, accountTab, onTabChange, onLogout }) {
   const [open, setOpen] = useState(false);
   const ref = useDismiss(open, () => setOpen(false));
+  const roleName = ROLE_LABELS[effectiveRole(user)] || user?.role;
   const item = "flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs font-semibold hover:bg-sc-elevated";
   return (
     <div ref={ref} className="relative">
@@ -106,7 +108,7 @@ function ProfileMenu({ user, accountTab, onTabChange, onLogout }) {
         <Avatar name={user?.full_name} />
         <span className="hidden max-w-[10rem] text-left leading-tight md:block">
           <span className="block truncate text-sm font-semibold">{user?.full_name}</span>
-          <span className="block truncate text-[12px] text-sc-muted">{ROLE_LABELS[user?.role] || user?.role}</span>
+          <span className="block truncate text-[12px] text-sc-muted">{roleName}</span>
         </span>
         <ChevronDown className="hidden h-4 w-4 text-sc-muted md:block" />
       </button>
@@ -114,7 +116,7 @@ function ProfileMenu({ user, accountTab, onTabChange, onLogout }) {
         <div className="absolute right-0 top-[calc(100%+8px)] z-50 w-60 rounded-2xl border border-sc-border bg-sc-surface p-2 shadow-clinical-lg">
           <div className="px-3 py-2 md:hidden">
             <p className="truncate text-sm font-semibold">{user?.full_name}</p>
-            <p className="text-[12px] text-sc-muted">{ROLE_LABELS[user?.role] || user?.role}</p>
+            <p className="text-[12px] text-sc-muted">{roleName}</p>
           </div>
           {accountTab && (
             <button

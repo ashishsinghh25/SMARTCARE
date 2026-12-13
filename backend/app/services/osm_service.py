@@ -387,6 +387,34 @@ class OpenStreetMapService:
             "is_mock_data": True,
         }
 
+    def travel_table(self, origins: list[tuple[float, float]], destination: tuple[float, float]) -> Optional[list[Optional[dict[str, float]]]]:
+        """Driving time and road distance from many places to one, with a single question to the router.
+
+        None when there is no road router or it does not answer; None inside the list for a place without a road."""
+        if not origins or not settings.OSM_ENABLE_EXTERNAL_APIS or settings.OSM_ROUTING_PROVIDER != "osrm":
+            return None
+        points = ";".join(f"{lng:.5f},{lat:.5f}" for lat, lng in [*origins, destination])
+        try:
+            with self._lock:
+                self._usage["routing_calls"] += 1
+            resp = requests.get(
+                f"{settings.OSRM_BASE_URL.rstrip('/')}/table/v1/driving/{points}",
+                params={"destinations": str(len(origins)), "annotations": "duration,distance"},
+                headers={"User-Agent": settings.OSM_USER_AGENT},
+                timeout=5,
+            )
+            resp.raise_for_status()
+            data = resp.json()
+            rows = [(data["durations"][i][0], data["distances"][i][0]) for i in range(len(origins))]
+            integration_health.record("routing", True, "The OSRM road router answered")
+            return [{"seconds": float(s), "metres": float(m)} if s is not None and m is not None else None for s, m in rows]
+        except (requests.RequestException, KeyError, IndexError, TypeError, ValueError) as exc:
+            with self._lock:
+                self._usage["fallback_count"] += 1
+                self._usage["last_error"] = f"OSRM error: {type(exc).__name__}"
+            integration_health.record("routing", False, f"The last route failed: {integration_health.reason(exc)}")
+            return None
+
     def compute_route(
         self,
         *,

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { useAuth } from "../context/AuthContext";
+import { effectiveRole, useAuth } from "../context/AuthContext";
 import { apiFetch } from "../services/api";
 import { Card, Field, inputClass, primaryButton, words } from "./PartnerUI";
 import { ActionMessage } from "./StatusViews";
@@ -24,6 +24,7 @@ const ROLE_LABELS = {
   diagnostic_admin: "Diagnostic centre administrator",
   pharmacy_admin: "Pharmacy administrator",
   super_admin: "Super administrator",
+  fleet_operator: "Demo fleet operator",
 };
 
 /** "My account" for every role: shows the signed-in account and edits name + language. */
@@ -68,7 +69,7 @@ export function AccountProfilePanel() {
       <Card title="Your account">
         <dl className="divide-y divide-sc-border text-xs">
           {[
-            ["Role", ROLE_LABELS[user.role] || words(user.role)],
+            ["Role", ROLE_LABELS[effectiveRole(user)] || words(user.role)],
             ["Verification", words(verification)],
             ["E-mail", user.email || "Not given"],
             ["Mobile", user.phone || "Not given"],

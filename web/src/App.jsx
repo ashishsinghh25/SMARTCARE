@@ -21,6 +21,7 @@ const HospitalDashboard = page(() => import("./dashboards/HospitalDashboard"), "
 const StaffDashboard = page(() => import("./dashboards/StaffDashboard"), "StaffDashboard");
 const DiagnosticDashboard = page(() => import("./dashboards/DiagnosticDashboard"), "DiagnosticDashboard");
 const PharmacyDashboard = page(() => import("./dashboards/PharmacyDashboard"), "PharmacyDashboard");
+const AmbulanceOperations = page(() => import("./dashboards/AmbulanceOperations"), "AmbulanceOperations");
 const SuperAdminDashboard = page(() => import("./dashboards/SuperAdminDashboard"), "SuperAdminDashboard");
 
 const Loading = () => <div className="p-10 text-center text-sm">Loading SMARTCARE...</div>;
@@ -100,6 +101,7 @@ export default function App() {
                 <Route path="/dashboard/diagnostics" element={<Protected roles={["diagnostic_admin"]}><DiagnosticDashboard /></Protected>} />
                 <Route path="/dashboard/pharmacy" element={<Protected roles={["pharmacy_admin"]}><PharmacyDashboard /></Protected>} />
                 <Route path="/dashboard/admin" element={<Protected roles={["super_admin"]}><SuperAdminDashboard /></Protected>} />
+                <Route path="/dashboard/ambulance-operations" element={<Protected roles={["super_admin", "fleet_operator"]}><AmbulanceOperations /></Protected>} />
                 <Route path="/dashboard" element={<Protected><DashboardHome /></Protected>} />
                 <Route path="*" element={<NotFoundPage />} />
               </Routes>

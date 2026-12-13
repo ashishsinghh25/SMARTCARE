@@ -86,6 +86,8 @@ def _seed_demo_users() -> int:
             extra: dict[str, Any] = {"data_classification": DATA_SIMULATED}
             if account.hospital_id:
                 extra["hospital_id"] = account.hospital_id
+            if account.staff_subrole:
+                extra["staff_subrole"] = account.staff_subrole
             db.add(
                 UserAccount(
                     id=account.user_id,

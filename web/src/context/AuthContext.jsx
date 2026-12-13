@@ -12,15 +12,18 @@ export const ROLE_ROUTES = {
   hospital_admin: "/dashboard/hospital",
   hospital_staff: "/dashboard/staff",
   ambulance_driver: "/dashboard/driver",
+  fleet_operator: "/dashboard/ambulance-operations",
   diagnostic_admin: "/dashboard/diagnostics",
   pharmacy_admin: "/dashboard/pharmacy",
   super_admin: "/dashboard/admin",
 };
 
 // Legacy accounts: a hospital_staff member with the ambulance_driver sub-role is a driver.
+// The demo fleet operator controls only the simulated ambulances.
 export function effectiveRole(user) {
   if (!user) return null;
   if (user.role === "hospital_staff" && user.staff_subrole === "ambulance_driver") return "ambulance_driver";
+  if (user.role === "hospital_staff" && user.staff_subrole === "demo_fleet_operator") return "fleet_operator";
   return user.role;
 }
 

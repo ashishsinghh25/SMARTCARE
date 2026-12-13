@@ -8,6 +8,7 @@ from app.middleware.auth_middleware import ROLE_DOCTOR, ROLE_PATIENT, authentica
 from app.services import consultation_service as consultations
 from app.services.access_control import has_care_relationship
 from app.services.consultation_service import NotAllowed
+from app.services.demo_fleet_live import broadcaster as demo_fleet_broadcaster
 from app.services.firebase_service import firebase_gw, utc_now_iso
 from app.services.partner_service import InvalidInput, bool_value, date_value, invalid_input_response, notify, text_value
 
@@ -305,5 +306,7 @@ def register_telemedicine_sockets(socketio):
 
     @socketio.on("disconnect")
     def on_disconnect(*_reason):
+        # Socket.IO knows one "disconnect" handler for the whole application.
+        demo_fleet_broadcaster.leave(request.sid)
         for room in consultations.presence.leave(request.sid):
             left(room)

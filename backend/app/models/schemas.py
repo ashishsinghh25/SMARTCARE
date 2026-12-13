@@ -14,6 +14,9 @@ ALLOWED_STAFF_SUBROLES = {
     "ambulance_driver",
 }
 
+# Only for the demo account that runs the simulated ambulances. It cannot be chosen at registration.
+STAFF_DEMO_FLEET = "demo_fleet_operator"
+
 ALLOWED_THEMES = {"light", "dark", "system"}
 
 SUPPORTED_LANGUAGES = {

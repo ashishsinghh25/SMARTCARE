@@ -67,7 +67,7 @@ function AmbulanceCard({ booking, trip, fleet, go }) {
         <p className="mt-4 text-xs text-sc-muted">
           {booking.status === "requested" ? "Nothing is dispatched until a verified driver accepts." : `Position: ${gpsWords(booking.gps_label) || "not received yet"}`}
         </p>
-        <button type="button" onClick={() => go("ambulance")} className="mt-3 w-full rounded-xl bg-sc-primary py-2.5 text-xs font-semibold text-white hover:bg-sc-primary-hover">
+        <button type="button" onClick={() => go("ambulance", "real")} className="mt-3 w-full rounded-xl bg-sc-primary py-2.5 text-xs font-semibold text-white hover:bg-sc-primary-hover">
           Track this booking
         </button>
       </Card>
@@ -108,7 +108,7 @@ function AmbulanceCard({ booking, trip, fleet, go }) {
 }
 
 export function PatientHome({ user, data, loaded, gps, activeTrip, activeBooking, go }) {
-  const { hospitals: bookable, appointments, records, labBookings, fleet: units, freeAmbulances, notifications, reminders, profile } = data;
+  const { hospitals: bookable, appointments, records, labBookings, freeAmbulances, notifications, reminders, profile } = data;
   // Real hospitals around this person. Without a location, the hospitals that can be booked here.
   const around = useApiResource(`/maps/hospitals/nearby?${near(gps.coords)}&radius_km=10&facility_category=hospital&include_mock=false&include_overpass=false`, {
     enabled: Boolean(gps.coords),
@@ -121,7 +121,7 @@ export function PatientHome({ user, data, loaded, gps, activeTrip, activeBooking
   const halfYear = useMemo(() => timeBuckets("6M"), []);
   const upcoming = upcomingAppointments(appointments);
   const mapHospitals = useMemo(() => asMapHospitals(hospitals.slice(0, 12)), [hospitals]);
-  const fleet = { real: freeAmbulances.length, demo: units.filter((a) => a.is_simulated && a.is_available).length };
+  const fleet = { real: freeAmbulances.length };
   const allDemo = hospitals.length > 0 && hospitals.every((h) => h.is_simulated);
   const nearest = hospitals.find((h) => h.distance_km != null);
   const firstName = (user?.full_name || "").split(" ")[0] || "there";
@@ -161,8 +161,8 @@ export function PatientHome({ user, data, loaded, gps, activeTrip, activeBooking
           tone="bg-sc-danger/10 text-sc-danger"
           value={number(fleet.real)}
           label="Available ambulances"
-          note={fleet.demo > 0 ? `${fleet.demo} demo ${fleet.demo === 1 ? "vehicle" : "vehicles"} to try` : "Verified, with a live position"}
-          onClick={() => go("ambulance")}
+          note={fleet.real > 0 ? "Verified, with a live position" : "Try it with the demo ambulances"}
+          onClick={() => go("ambulance", fleet.real > 0 ? "real" : "demo")}
         />
         <MetricTile
           icon={<CalendarCheck className="h-5 w-5" />}

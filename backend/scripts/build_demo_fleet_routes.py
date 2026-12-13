@@ -8,7 +8,8 @@ the checked position of the university in data/directory/sapthagiri_10km.json, i
     python scripts/build_demo_fleet_routes.py
 
 The public servers allow about one request per second, so this takes a few minutes. With --places-only the
-roads stay as they are and only the suggested pickup places are looked up again.
+roads stay as they are and only the suggested pickup places are looked up again; with --areas-only only the
+loops of the ten named starting areas are made again.
 """
 import json
 import math
@@ -28,6 +29,19 @@ NOMINATIM = "https://nominatim.openstreetmap.org"
 LOOPS_PER_RING = 20  # the largest fleet fits into every ring
 # (largest distance from the centre in km, distances between which the loops start)
 RINGS = [(3.0, 1.0, 2.2), (5.0, 3.0, 4.2), (8.0, 5.2, 7.1)]
+# The named starting areas: two ambulances each. Every point is an entry of OpenStreetMap, never a guess.
+AREAS = [
+    ("Sapthagiri NPS University", 13.0674701, 77.5043645, "way/726507705"),
+    ("Hesaraghatta Road", 13.08231, 77.50014, "way/1090990431"),
+    ("Chikkabanavara", 13.074679, 77.505637, "node/308073351"),
+    ("Bagalagunte", 13.05629, 77.50694, "node/7339673041"),
+    ("T. Dasarahalli", 13.04326, 77.51255, "node/5960788724"),
+    ("Peenya", 13.03298, 77.53318, "node/5760198625"),
+    ("Jalahalli", 13.03941, 77.51974, "node/5960788725"),
+    ("Nagasandra", 13.04795, 77.50014, "node/11941173068"),
+    ("Achit Nagar", 13.08939, 77.48585, "way/348083892"),
+    ("Soladevanahalli", 13.09191, 77.48806, "node/2289167453"),
+]
 PLACES = [
     ("Chikkabanavara railway station", "Chikkabanavara railway station"),
     ("Nagasandra metro station", "Nagasandra, Bengaluru"),
@@ -131,11 +145,41 @@ def find_loops(home):
     return loops
 
 
-def build(places_only=False):
+def find_area_loops(home):
+    """Two different loops of 2.5 to 8 km for every named area, the second one starts in the next street."""
+    found = []
+    for number, (name, lat, lng, source) in enumerate(AREAS):
+        for turn in range(2):
+            for attempt in range(20):
+                few_roads = attempt >= 8  # villages have fewer roads: accept shorter and longer loops there
+                angle = math.radians(number * 73 + turn * 180 + attempt * 31)
+                start = move(lat, lng, 0.05 + 0.3 * turn + 0.03 * attempt, angle)
+                try:
+                    points, metres, seconds = road_loop(start, (0.35 if few_roads else 0.7) + 0.12 * ((number + attempt) % 5), angle + turn)
+                except (requests.RequestException, KeyError, IndexError) as exc:
+                    print("  again:", type(exc).__name__)
+                    time.sleep(4)
+                    continue
+                near = distance_km(points[0], (lat, lng)) <= 0.8
+                apart = all(distance_km(points[0], f["points"][0]) > 0.16 for f in found)
+                if near and apart and (1800 if few_roads else 2500) <= metres <= (9500 if few_roads else 8000) and max(distance_km(home, p) for p in points) <= 7.5 and distance_km(points[0], points[-1]) < 0.02:
+                    break
+            else:
+                raise SystemExit(f"No road loop found for {name}")
+            line = simplify(points)
+            line[-1] = line[0]
+            found.append({"area": name, "source": f"https://www.openstreetmap.org/{source}", "metres": round(metres), "seconds": round(seconds), "points": [[round(a, 5), round(b, 5)] for a, b in line]})
+            print(name, turn + 1, round(metres), "m,", len(line), "points", flush=True)
+    return found
+
+
+def build(places_only=False, areas_only=False):
     centre = json.loads(DIRECTORY_FILE.read_text(encoding="utf-8"))["centre"]
     home = (centre["latitude"], centre["longitude"])
-    loops = json.loads(OUT_FILE.read_text(encoding="utf-8"))["loops"] if places_only else find_loops(home)
-    places = find_places(centre, home)
+    before = json.loads(OUT_FILE.read_text(encoding="utf-8")) if OUT_FILE.exists() else {}
+    loops = before["loops"] if places_only or areas_only else find_loops(home)
+    area_loops = before["area_loops"] if places_only and "area_loops" in before else find_area_loops(home)
+    places = before["places"] if areas_only else find_places(centre, home)
     OUT_FILE.parent.mkdir(parents=True, exist_ok=True)
     OUT_FILE.write_text(
         json.dumps(
@@ -143,6 +187,7 @@ def build(places_only=False):
                 "what": "Road loops for the SIMULATED demo ambulances. No real ambulance drives here.",
                 "attribution": "Roads: OpenStreetMap contributors, Open Database Licence (ODbL) 1.0, https://www.openstreetmap.org/copyright. Router: OSRM.",
                 "places": places,
+                "area_loops": area_loops,
                 "loops": loops,
             },
             ensure_ascii=False,
@@ -154,4 +199,4 @@ def build(places_only=False):
 
 
 if __name__ == "__main__":
-    build("--places-only" in sys.argv)
+    build("--places-only" in sys.argv, "--areas-only" in sys.argv)

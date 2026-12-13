@@ -319,6 +319,7 @@ class DemoAccount:
     legacy_phone: str = ""
     preferred_language: str = "en"
     hospital_id: str = ""
+    staff_subrole: str = ""
 
     @property
     def phone(self) -> str:
@@ -336,6 +337,9 @@ DEMO_ACCOUNTS: tuple[DemoAccount, ...] = (
                 legacy_email="staff@smartcare.in", legacy_phone="+919876543213", preferred_language="kn", hospital_id="hosp-1"),
     DemoAccount("user-diagnostic-1", "diagnostic_admin", "Demo Lab Administrator", "demo.lab@example.org", "90005"),
     DemoAccount("user-pharmacy-1", "pharmacy_admin", "Demo Pharmacy Administrator", "demo.pharmacy@example.org", "90006"),
+    # Runs the SIMULATED ambulances and nothing else: no hospital, no patients, no administration.
+    DemoAccount("user-demo-fleet-1", "hospital_staff", "Demo Fleet Operator", "demo.fleet@example.org", "90007",
+                staff_subrole="demo_fleet_operator"),
 )
 DEMO_ACCOUNTS_BY_ID = {a.user_id: a for a in DEMO_ACCOUNTS}
 

@@ -7,7 +7,7 @@ import { AmbulanceBookingPanel } from "../components/AmbulanceBookingPanel";
 import { BloodDonors } from "../components/BloodDonors";
 import { DashboardShell } from "../components/DashboardShell";
 import { Card, LoadProblems, NotificationsPanel, Segments } from "../components/PartnerUI";
-import { ActionMessage } from "../components/StatusViews";
+import { ActionMessage, SectionState } from "../components/StatusViews";
 import { ThemeChooser } from "../components/ThemeToggle";
 import { VideoVisits } from "../components/VideoVisits";
 import { useAuth } from "../context/AuthContext";
@@ -39,7 +39,7 @@ const PAGES = {
   appointments: ["Appointments", "Your visits: upcoming, past and cancelled."],
   online: ["Online visits", "Waiting room and video call with your doctor."],
   sos: ["Emergency services", "Emergency numbers, your medical ID and the SOS demonstration."],
-  ambulance: ["Ambulance tracking", "Book an ambulance and follow it on the map, or watch the demo fleet."],
+  ambulance: ["Ambulance", "Book an ambulance and follow it live on the map."],
   blood: ["Blood donors", "Find donors, ask for blood, or become a donor."],
   vault: ["Health records", "Reports, scans and prescriptions in one encrypted place."],
   labs: ["Lab tests", "Book a test and get the report in your health records."],
@@ -191,6 +191,8 @@ export function PatientDashboard() {
 
   const runningTrip = activeTrip && !DEMO_OVER.has(activeTrip.status) ? activeTrip : null;
   const activeBooking = data.ambulanceBookings.find((b) => ACTIVE_BOOKING.has(b.status)) || null;
+  // ?q=demo: simulated ambulances. ?q=real: registered drivers, also the start while such a booking runs.
+  const ambulances = ["demo", "real"].includes(query) ? query : !loaded ? null : activeBooking ? "real" : "demo";
   const upcomingCount = upcomingAppointments(data.appointments).length;
 
   const navItems = useMemo(
@@ -277,15 +279,17 @@ export function PatientDashboard() {
         {tab === "ambulance" && (
           <>
             <Segments
-              label="Section"
-              value={query === "demo" ? "demo" : "book"}
-              onChange={(id) => go("ambulance", id === "demo" ? "demo" : "")}
+              label="Which ambulances"
+              value={ambulances}
+              onChange={(id) => go("ambulance", id)}
               items={[
-                ["book", "Book an ambulance"],
-                ["demo", "Live fleet demonstration"],
+                ["demo", "Demo ambulances"],
+                ["real", "Registered drivers"],
               ]}
             />
-            {query === "demo" ? <FleetDemo /> : <AmbulanceBookingPanel />}
+            {!ambulances && <SectionState loading />}
+            {ambulances === "demo" && <FleetDemo gps={gps} />}
+            {ambulances === "real" && <AmbulanceBookingPanel />}
           </>
         )}
         {tab === "blood" && <BloodDonors />}

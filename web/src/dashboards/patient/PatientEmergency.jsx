@@ -90,9 +90,9 @@ function EmergencyHelp({ profile, gps, go }) {
         </div>
         <div className="flex flex-wrap gap-2">
           <button type="button" onClick={() => go("ambulance", "demo")} className={`py-3 ${plainButton}`}>
-            Watch the demo fleet
+            Try it with demo ambulances
           </button>
-          <button type="button" onClick={() => go("ambulance")} className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-sc-danger px-5 py-3 text-xs font-semibold text-white hover:bg-red-700">
+          <button type="button" onClick={() => go("ambulance", "real")} className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-sc-danger px-5 py-3 text-xs font-semibold text-white hover:bg-red-700">
             <Ambulance className="h-4 w-4" /> Book an ambulance
           </button>
         </div>
