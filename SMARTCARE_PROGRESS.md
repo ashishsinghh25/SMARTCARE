@@ -2,7 +2,7 @@
 
 This file is the hand-over point if work is interrupted. Read it first, then continue from **Exact next action**.
 
-_Last updated: 2026-12-13 (last test round finished; server and website are published; `CORS_ORIGINS` still open)_
+_Last updated: 2026-12-13 (last test round finished; the public website works; the 218 places and the administrator are not online yet)_
 
 ## Resume point (read this first)
 **Completed:** Stages 1–9, each with a report `SMARTCARE_STAGE{2..9}_REPORT.md`; real healthcare directory
@@ -27,7 +27,7 @@ asks. Own collections `demo_fleet` and `demo_fleet_bookings`, never mixed with r
 **Slides:** `presentation/` (not on GitHub: names and SRNs of the team), rebuilt with `.tools/ppt/build.js`.
 
 **Needs the owner:**
-- Render, Environment: `CORS_ORIGINS` = `https://smartcare-tan.vercel.app`; save a copy of `VAULT_ENCRYPTION_KEY`
+- Render, Environment: save a copy of `VAULT_ENCRYPTION_KEY` (`CORS_ORIGINS` is set since 2026-12-13)
 - private super admin online (`scripts/create_super_admin.py`)
 - decision about the Android app: it pre-fills an old demo e-mail (Android must not be changed without approval)
 
@@ -368,10 +368,10 @@ Requirements: `docs/master_brief.md` sections 24, 25, 27, 28.
 - [x] PostgreSQL check on the Neon branch `test`
 - [x] Ambulance demonstration, complete test round
 - [x] Server on Render with the last version, website on Vercel, `SMARTCARE_FINAL_REPORT.md`
-- [ ] OWNER: `CORS_ORIGINS` in Render
+- [x] OWNER: `CORS_ORIGINS` in Render
 - [ ] Import of the 218 real places into the online database (step 6 of the guide)
-- [ ] Check of the public website with sign-in
+- [x] Check of the public website with sign-in: 34 of 36 (the hospital list is empty until the import)
 
 ## Exact next action
-Check the public website (step 7 of `docs/deployment_guide.md`) after `CORS_ORIGINS` is set in Render, then correct the line
-"Online" in `SMARTCARE_FINAL_REPORT.md` and add the public address to the last slide.
+Ask the owner, then import the 218 places into the online database (step 6 of `docs/deployment_guide.md`), check the public
+hospital list again, and correct the line "Online" in `SMARTCARE_FINAL_REPORT.md`.

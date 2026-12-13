@@ -7,7 +7,7 @@ State: 13 December 2026. SMARTCARE is a student prototype. It is not certified h
 - All checks of the last complete test round passed. The table below shows every part of the app.
 - 14 problems were found in this round, and all 14 are fixed.
 - Some services are simulated, or need an account that does not exist yet. They are listed below, and the app labels them too.
-- Online: The server and the database are online and answer. The website is published at https://smartcare-tan.vercel.app and its pages open. One setting of the server (`CORS_ORIGINS`) still has to be changed by the owner. Until then nobody can sign in on the public website, and this part is not tested yet.
+- Online: the public website https://smartcare-tan.vercel.app works with the server and the database. 34 of 36 checks passed there. The other 2 show one open point: the public hospital list near the university is empty, because the 218 places are not in the online database yet.
 
 ## Every part of the app
 
@@ -59,6 +59,20 @@ State: 13 December 2026. SMARTCARE is a student prototype. It is not certified h
 | Phone and dark pages of stage 9 | 33 | 33 |
 
 All tests used fictional people and copies of the database. No real ambulance, hospital or patient was involved.
+
+### Public website, checked on 13 December 2026
+
+These 36 checks are not part of the numbers above. Only the demo accounts were used.
+
+| Check | Result |
+|---|---|
+| Start page, sign-in through the form, all 18 patient pages | Passed |
+| Dashboards of doctor, hospital, driver, lab and pharmacy | Passed |
+| Phone size, live connection, live ambulance demonstration | Passed |
+| A patient cannot open the administrator page, records need a sign-in | Passed |
+| Public hospital list near the university (2 checks) | **Not passed:** empty until the 218 places are imported (step 6 of `docs/deployment_guide.md`) |
+
+Uploading a file is refused online with a clear message, because online file storage is not set up. Not tested online: the video call between two people, and the administrator's pages, because no administrator exists there yet.
 
 ## Problems found and fixed
 
