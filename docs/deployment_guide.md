@@ -66,9 +66,11 @@ Still to do once: open the service in Render, then **Environment**, and save a c
 
 Render creates three secret keys by itself.
 
-## Step 4: Vercel (website, project prepared on 2026-12-13)
+## Step 4: Vercel (website, done on 2026-12-13)
 
-The Vercel project `smartcare` exists with the right settings: root directory `web`, and the variable `VITE_API_BASE_URL` with the address of the server. To let Vercel update the website by itself after every `git push`, open `https://github.com/apps/vercel/installations/new`, choose **Only select repositories**, select `SMARTCARE`, and choose **Install**. The list below is only for setting it up again.
+The website is published at `https://smartcare-tan.vercel.app`. It updates by itself after every `git push`. Continue with step 5. The list below is only for setting it up again.
+
+Vercel also shows longer addresses for the same website. They ask visitors for a Vercel sign-in, so share only the address above.
 
 
 1. Create an account on `https://vercel.com` with your GitHub account. Choose the **Hobby** plan.
@@ -82,7 +84,7 @@ The Vercel project `smartcare` exists with the right settings: root directory `w
 ## Step 5: Connect the two
 
 1. In Render, open your service, then **Environment**.
-2. Change `CORS_ORIGINS` to the address of your website, for example `https://your-name.vercel.app`.
+2. Change `CORS_ORIGINS` to the address of your website: `https://smartcare-tan.vercel.app` (no `/` at the end).
 3. Save. Render starts the server again.
 
 Without this step the website says "Unable to connect to SMARTCARE server", because the server accepts only the websites in this list.

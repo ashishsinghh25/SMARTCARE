@@ -2,7 +2,7 @@
 
 This file is the hand-over point if work is interrupted. Read it first, then continue from **Exact next action**.
 
-_Last updated: 2026-12-13, 16:10 (last test round finished; website goes online with the next upload)_
+_Last updated: 2026-12-13 (last test round finished; server and website are published; `CORS_ORIGINS` still open)_
 
 ## Resume point (read this first)
 **Completed:** Stages 1–9, each with a report `SMARTCARE_STAGE{2..9}_REPORT.md`; real healthcare directory
@@ -16,7 +16,8 @@ Results of the test round: `SMARTCARE_FINAL_REPORT.md`.
 - GitHub: private repository `ashishsinghh25/SMARTCARE`, branch `main`
 - Neon: project `cool-butterfly-19505131`, branch `production`
 - Render: `https://smartcare-api-8yo3.onrender.com`, updates itself after every push to `main`
-- Vercel: team `smartcare5`, project `smartcare`, connected to GitHub, updates itself after every push to `main`
+- Vercel: `https://smartcare-tan.vercel.app` (team `smartcare5`, project `smartcare`), updates itself after every push to `main`.
+  The other Vercel addresses of the project ask for a Vercel sign-in.
 
 **Live fleet demonstration:** `services/demo_fleet_service.py`, `routes/demo_fleet_routes.py`, road data in
 `backend/data/demo_fleet/` (made by `scripts/build_demo_fleet_routes.py`), `components/DemoFleetMap.jsx`,
@@ -26,7 +27,7 @@ asks. Own collections `demo_fleet` and `demo_fleet_bookings`, never mixed with r
 **Slides:** `presentation/` (not on GitHub: names and SRNs of the team), rebuilt with `.tools/ppt/build.js`.
 
 **Needs the owner:**
-- Render, Environment: `CORS_ORIGINS` = address of the website; save a copy of `VAULT_ENCRYPTION_KEY`
+- Render, Environment: `CORS_ORIGINS` = `https://smartcare-tan.vercel.app`; save a copy of `VAULT_ENCRYPTION_KEY`
 - private super admin online (`scripts/create_super_admin.py`)
 - decision about the Android app: it pre-fills an old demo e-mail (Android must not be changed without approval)
 
@@ -366,8 +367,11 @@ Requirements: `docs/master_brief.md` sections 24, 25, 27, 28.
 - [x] OWNER: accounts on Render and Vercel
 - [x] PostgreSQL check on the Neon branch `test`
 - [x] Ambulance demonstration, complete test round
-- [ ] Check of the public website, `SMARTCARE_FINAL_REPORT.md` with the public address
+- [x] Server on Render with the last version, website on Vercel, `SMARTCARE_FINAL_REPORT.md`
+- [ ] OWNER: `CORS_ORIGINS` in Render
+- [ ] Import of the 218 real places into the online database (step 6 of the guide)
+- [ ] Check of the public website with sign-in
 
 ## Exact next action
-Check the public website (step 7 of `docs/deployment_guide.md`) after `CORS_ORIGINS` is set in Render, then write the public
-address into `SMARTCARE_FINAL_REPORT.md`.
+Check the public website (step 7 of `docs/deployment_guide.md`) after `CORS_ORIGINS` is set in Render, then correct the line
+"Online" in `SMARTCARE_FINAL_REPORT.md` and add the public address to the last slide.
