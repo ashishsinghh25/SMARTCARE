@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { ArrowRight, BellRing, Building2, CalendarCheck, ClipboardCheck, Database, FlaskConical, LayoutDashboard, Link2, ScrollText, Server, Upload, UserCog, Users } from "lucide-react";
+import { Ambulance, ArrowRight, BellRing, Building2, CalendarCheck, ClipboardCheck, Database, FlaskConical, LayoutDashboard, Link2, ScrollText, Server, Upload, UserCog, Users } from "lucide-react";
 import { AccountProfilePanel } from "../components/AccountProfilePanel";
 import { BarList, CHART_COLORS, RangePicker, sumByBucket, timeBuckets, TrendChart } from "../components/Charts";
 import { DashboardShell } from "../components/DashboardShell";
@@ -10,6 +10,7 @@ import { Card, Field, formatWhen, inputClass, LoadProblems, MetricTile, Notifica
 import { ActionMessage, SectionState, useApiResource } from "../components/StatusViews";
 import { useTab } from "../hooks/useTab";
 import { apiFetch } from "../services/api";
+import { DemoFleetPanel } from "./DemoFleetPanel";
 import { AuditLogPanel, PartnerVerificationPanel, ROLE_NAMES, SystemStatusPanel, UserManagementPanel } from "./AdminPanels";
 
 // id -> [menu label, icon, group, page title, subtitle]
@@ -21,6 +22,7 @@ const PAGES = {
   nationwide: ["Import hospitals", <Upload />, "Hospital data", "Import hospitals", "Load official lists of hospitals and staff"],
   importer: ["Data sources", <Database />, "Hospital data", "Data sources", "Compare records from several sources before adding them"],
   registry: ["ABDM registry", <Link2 />, "Hospital data", "ABDM registry", "Connection to the national Health Facility Registry"],
+  fleet: ["Demo ambulances", <Ambulance />, "System", "Demo ambulances", "Control the simulated fleet around Sapthagiri NPS University"],
   audit: ["Audit log", <ScrollText />, "System", "Audit log", "Who did what, and when"],
   system: ["System status", <Server />, "System", "System status", "Server health and connected services"],
   notifications: ["Notifications", <BellRing />, "System", "Notifications", "Messages for you"],
@@ -382,6 +384,7 @@ export function SuperAdminDashboard() {
       {tab === "nationwide" && <NationwideImportDashboard onHospitalMutated={overview.reload} />}
       {tab === "importer" && <HospitalAggregationConsole onHospitalMutated={overview.reload} />}
       {tab === "registry" && <RegistryPanel />}
+      {tab === "fleet" && <DemoFleetPanel />}
       {tab === "audit" && <AuditLogPanel />}
       {tab === "system" && <SystemStatusPanel />}
       {tab === "notifications" && <NotificationsPanel />}

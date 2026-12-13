@@ -42,6 +42,7 @@ from app.services.facility_directory import (
     is_directory_place,
 )
 from app.services.firebase_service import firebase_gw
+from app.services.partner_service import web_link
 
 OPENING_HOURS_KEYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday", "emergency", "notes")
 OPENING_HOURS_VALUE = re.compile(r"^[0-9A-Za-z:.,()\-– ]{0,60}$")
@@ -445,7 +446,7 @@ def build_hospital_profile(db, hospital_id: str) -> Optional[dict]:
         "pincode": pick(sql_h.pincode if sql_h is not None else None, "pincode", ""),
         "phone": pick(sql_h.phone if sql_h is not None else None, "phone", ""),
         "email": pick(sql_h.email if sql_h is not None else None, "email", ""),
-        "website": pick(sql_h.website if sql_h is not None else None, "website", ""),
+        "website": web_link(pick(sql_h.website if sql_h is not None else None, "website", "")) or "",
         "opening_hours": pick(sql_h.opening_hours if sql_h is not None else None, "opening_hours"),
         "latitude": lat,
         "longitude": lng,

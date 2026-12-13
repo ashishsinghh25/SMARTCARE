@@ -46,6 +46,7 @@ from app.services.facility_directory import (
 )
 from app.services.firebase_service import firebase_gw, utc_now_iso
 from app.services.osm_service import haversine_km, osm_directions_url, osm_service
+from app.services.partner_service import web_link
 from app.utils.rate_limit import rate_limit
 
 maps_bp = Blueprint("maps", __name__, url_prefix="/api/maps")
@@ -282,7 +283,7 @@ def nearby_hospitals_maps():
                     "latitude": h_coords[0],
                     "longitude": h_coords[1],
                     "phone": or_null(h.phone),
-                    "website": or_null(h.website),
+                    "website": web_link(h.website),
                     "distance_km": dist_km,
                     "road_distance_km": road_km,
                     "eta_minutes": eta_mins,
@@ -393,7 +394,7 @@ def get_maps_hospital_detail(hospital_id: str):
                     "state": h.state,
                     "pincode": or_null(h.pincode),
                     "phone": or_null(h.phone),
-                    "website": or_null(h.website),
+                    "website": web_link(h.website),
                     **public_fields(h),
                     "verification_status": h.verification_status if _has_verification_evidence(h) else "pending_review",
                     "is_verified": _has_verification_evidence(h),

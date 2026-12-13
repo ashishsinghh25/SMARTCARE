@@ -1,6 +1,6 @@
 # SMARTCARE Stage 10: final testing and preparation for going online (report)
 
-State on 2026-12-13: **everything that can be prepared on this computer is done. SMARTCARE is not online yet.** Going online needs your accounts. The steps are in `docs/deployment_guide.md`.
+This report describes the preparation, finished on the morning of 2026-12-13. What happened afterwards (the server and the database are online, the ambulance demonstration, the last test round) is in `SMARTCARE_FINAL_REPORT.md`.
 
 ## What was prepared
 
@@ -46,11 +46,9 @@ The following checks ran like online: website and server on different addresses,
 | Server starts 15 seconds late | The website waits and continues by itself |
 | Memory of the server | 126 MB at the start. Render allows 512 MB. |
 
-## Not tested yet
+## Not tested at that time
 
-I can check these only when your accounts exist:
-
-- **A real PostgreSQL database.** The app has run only on SQLite so far. This is the first thing to check on Neon, before you share the address.
+- **A real PostgreSQL database.** Checked later the same day on a separate Neon test database.
 - The production program Gunicorn. It does not run on Windows.
 - The real services Render and Vercel.
 - A video call between two different networks.

@@ -11,6 +11,7 @@ import math
 import re
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Iterable, Optional
+from urllib.parse import urlparse
 
 from flask import g, jsonify
 
@@ -56,6 +57,37 @@ def text_value(data: dict[str, Any], key: str, max_len: int, *, required: bool =
     if len(value) > max_len:
         raise InvalidInput(f"{label or key} must be at most {max_len} characters")
     return value
+
+
+def is_web_address(value: Any) -> bool:
+    """Only http(s): anything else, for example javascript:, would run when somebody clicks the link."""
+    try:
+        parsed = urlparse(str(value or "").strip())
+        return parsed.scheme.lower() in {"http", "https"} and bool(parsed.hostname)
+    except ValueError:
+        return False
+
+
+def web_link(value: Any) -> Optional[str]:
+    """A stored address as it may be given out as a link, or None."""
+    return value if is_web_address(value) else None
+
+
+def web_address_value(data: dict[str, Any], key: str, max_len: int, *, label: str = "") -> str:
+    value = text_value(data, key, max_len, label=label)
+    if value and not is_web_address(value):
+        raise InvalidInput(f"{label or key} must be a web address that starts with https://")
+    return value
+
+
+def part_value(data: dict[str, Any], key: str) -> dict[str, Any]:
+    """A nested object of a request, or an empty one when it was left out."""
+    part = data.get(key)
+    if part in (None, ""):
+        return {}
+    if not isinstance(part, dict):
+        raise InvalidInput(f"{key} must be an object with named fields")
+    return part
 
 
 def number_value(data: dict[str, Any], key: str, low: float, high: float, *, integer: bool = False, label: str = "") -> float:

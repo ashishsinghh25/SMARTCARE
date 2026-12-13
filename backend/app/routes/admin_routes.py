@@ -36,7 +36,7 @@ from app.services.data_classification import (
 )
 from app.services.facility_directory import DIRECTORY_SOURCE_TYPE, NOT_CARE_PROVIDERS, base_category
 from app.services.firebase_service import firebase_gw
-from app.services.partner_service import notify
+from app.services.partner_service import INDIA_TZ, india_now, notify
 from app.services.user_service import get_user, list_users, update_user
 from app.services.nationwide_import_service import (
     NATIONWIDE_STATUSES,
@@ -179,11 +179,18 @@ def super_admin_overview():
 @require_auth(roles={ROLE_SUPER_ADMIN})
 def super_admin_analytics():
     """Counts for the dashboard charts: numbers per day, never names or health details."""
-    today = datetime.now(timezone.utc).date()
-    first = (today - timedelta(days=ANALYTICS_DAYS)).isoformat()
+    first = (india_now().date() - timedelta(days=ANALYTICS_DAYS)).isoformat()
+
+    def india_day(created_at) -> str:
+        """Times are stored in UTC; before 05:30 in India that is still the day before."""
+        try:
+            moment = datetime.fromisoformat(str(created_at or ""))
+        except ValueError:
+            return ""
+        return (moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)).astimezone(INDIA_TZ).date().isoformat()
 
     def per_day(rows) -> dict[str, int]:
-        days = Counter(str(r.get("created_at") or "")[:10] for r in rows)
+        days = Counter(india_day(r.get("created_at")) for r in rows)
         return {day: n for day, n in sorted(days.items()) if day >= first}
 
     users = list_users()

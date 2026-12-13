@@ -211,7 +211,7 @@ def register_telemedicine_sockets(socketio):
 
     def current_room(data):
         """(room id, my role), or None after telling the sender to join first."""
-        room = str((data or {}).get("room_id") or "")
+        room = str((data if isinstance(data, dict) else {}).get("room_id") or "")
         role = consultations.presence.role_of(room, request.sid)
         if role is None:
             refuse("Join the consultation room first", "JOIN_FIRST")
@@ -299,7 +299,7 @@ def register_telemedicine_sockets(socketio):
 
     @socketio.on("webrtc_leave")
     def on_leave(data):
-        for room in consultations.presence.leave(request.sid, str((data or {}).get("room_id") or "")):
+        for room in consultations.presence.leave(request.sid, str((data if isinstance(data, dict) else {}).get("room_id") or "")):
             leave_room(room)
             left(room)
 

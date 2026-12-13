@@ -9,7 +9,7 @@ cd "D:\DTI PROJECT\backend"
 python -m pytest -q
 ```
 
-It takes about four minutes and must end with `passed`. The tests use a new, empty database in a temporary folder. They never touch your real data.
+It takes about seven minutes and must end with `passed`. The tests use a new, empty database in a temporary folder. They never touch your real data.
 
 Only one topic:
 
@@ -31,6 +31,8 @@ python -m pytest -q tests/test_stage9_features.py
 | `test_stage8_records_ai.py` | Health records, sharing, report check, AI, system status |
 | `test_stage9_features.py` | Online visits, emergency code, blood donors, insurance, offers, reminders |
 | `test_stage10_deployment.py` | Behind a hosting service: health checks, allowed websites, limits, nonsense input |
+| `test_stage10_full_round.py` | The addresses no other test used, wrong input at every address, and the problems found in the last test round |
+| `test_demo_fleet.py` | The simulated ambulances: movement, nearest vehicle, every step of a trip, privacy, admin controls |
 
 ## Build the website
 

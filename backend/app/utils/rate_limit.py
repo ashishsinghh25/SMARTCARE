@@ -6,6 +6,7 @@ counters to a shared store (e.g. Redis); until then this is sufficient and needs
 """
 from __future__ import annotations
 
+import math
 import threading
 import time
 from collections import defaultdict, deque
@@ -51,9 +52,11 @@ def client_ip() -> str:
 
 
 def too_many_requests(retry_after: int, what: str = "attempts"):
+    minutes = math.ceil(retry_after / 60)
+    wait = f"{retry_after} seconds" if retry_after <= 90 else f"about {minutes} minutes"
     response = jsonify(
         {
-            "error": f"Too many {what}. Please wait {retry_after} seconds and try again.",
+            "error": f"Too many {what}. Please wait {wait} and try again.",
             "error_code": "RATE_LIMITED",
             "retry_after_seconds": retry_after,
         }

@@ -48,7 +48,12 @@ Continue with step 3. The list below is only for setting up another database.
 
 Treat this text like a password. Do not send it to anybody and do not put it into a file of the project.
 
-## Step 3: Render (server)
+## Step 3: Render (server, done on 2026-12-13)
+
+The server runs as the free service `smartcare-api` (region Singapore) at `https://smartcare-api-8yo3.onrender.com`. It updates by itself after every `git push`. Continue with step 4. The list below is only for setting it up again.
+
+Still to do once: open the service in Render, then **Environment**, and save a copy of `VAULT_ENCRYPTION_KEY` in a safe place. Without it, nobody can open stored health files again.
+
 
 1. Create an account on `https://render.com` with your GitHub account.
 2. Choose **New > Blueprint** and select your repository. Render reads the file `render.yaml`.
@@ -59,9 +64,12 @@ Treat this text like a password. Do not send it to anybody and do not put it int
 5. Copy the address of the service, for example `https://smartcare-api-ab12.onrender.com`.
 6. Open this address with `/api/health/ready` at the end. It must show `"status": "ready"`.
 
-Render has created three secret keys by itself. Open **Environment**, and save a copy of `VAULT_ENCRYPTION_KEY` in a safe place. Without it, nobody can open stored health files again.
+Render creates three secret keys by itself.
 
-## Step 4: Vercel (website)
+## Step 4: Vercel (website, project prepared on 2026-12-13)
+
+The Vercel project `smartcare` exists with the right settings: root directory `web`, and the variable `VITE_API_BASE_URL` with the address of the server. To let Vercel update the website by itself after every `git push`, open `https://github.com/apps/vercel/installations/new`, choose **Only select repositories**, select `SMARTCARE`, and choose **Install**. The list below is only for setting it up again.
+
 
 1. Create an account on `https://vercel.com` with your GitHub account. Choose the **Hobby** plan.
 2. Choose **Add New > Project** and import your repository.

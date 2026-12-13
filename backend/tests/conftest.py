@@ -72,6 +72,21 @@ def app():
 
 
 @pytest.fixture
+def restored_database(app):
+    """For tests that change shared demo data: afterwards every table holds the same rows as before."""
+    tables = [t for t in Base.metadata.sorted_tables]
+    with engine.connect() as db:
+        rows = {t.name: [dict(r) for r in db.execute(t.select()).mappings()] for t in tables}
+    yield
+    with engine.begin() as db:
+        for table in reversed(tables):
+            db.execute(table.delete())
+        for table in tables:
+            if rows[table.name]:
+                db.execute(table.insert(), rows[table.name])
+
+
+@pytest.fixture
 def client(app):
     seed_demo_data()
     seed_hfr_database()

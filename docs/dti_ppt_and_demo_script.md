@@ -1,18 +1,91 @@
-# SMARTCARE – DTI Presentation (PPT) & Live Demonstration Script
+# SMARTCARE: DTI presentation (PPT) and live demonstration script
 
-## Part A: 12-Slide PPT Presentation Structure
-1. **Title Slide**: SMARTCARE – *One Platform. Complete Healthcare. Smarter Decisions.* (B.E. CSE DTI Project)
-2. **Problem Statement**: Fragmented hospitals, unread lab reports, slow emergency coordination, disconnected records.
-3. **Objectives**: Unified 7-role platform, verified discovery, AI/OCR assistance, ABHA Benefits Hub, Dark/Light UX.
-4. **System Architecture**: Android (Kotlin/Compose) + Web (React/Tailwind) -> Flask + Socket.IO -> one SQL database (SQLite / PostgreSQL) + encrypted files + OpenStreetMap.
-5. **Role-Based Registration & Security**: Patient, Doctor, Hospital, Driver, Lab, Pharmacy, Super Admin. The server checks role and ownership on every request.
-6. **Smart Hospital Discovery & Capability Matrix**: Treatment offered vs. Equipment vs. Specialist vs. Capacity.
-7. **AI Health Assistant & OCR Report Analyzer**: Multilingual (7+ Indian languages), red-flag SOS escalation, reference-range flagging.
-8. **ABHA & Benefits Hub**: Consent-based ABDM linking (never image-only verification), Benefits Wallet & QR codes.
-9. **Appointments, Razorpay & WebRTC Telemedicine**: Atomic slot reservation + backend HMAC payment verification.
-10. **Emergency SOS & Ambulance Tracking**: Road-ETA dispatch + `DEMO / SIMULATED` vs `REAL ANDROID GPS`.
-11. **Data Honesty & Integration Dashboard**: 5-tier classification preventing fabricated live metrics.
-12. **Testing, Limitations & Future Scope**: 294 automated tests, honest service status (LIVE / DEMO / NOT CONFIGURED), and next steps.
+The finished slides are in the folder `presentation` on the computer of the team (not on GitHub, because they contain names and SRNs). Do not add statistics or survey results without a source.
+
+## Part A: slides
+
+### 1. Title
+- **SMARTCARE**: One platform. Complete healthcare. Smarter decisions.
+- Design Thinking and Innovation project, B.E. CSE, 1st year
+- Sapthagiri NPS University
+- [Team members and USNs] | [Guide's name]
+
+### 2. The problem
+- Hospitals, doctors, labs, pharmacies and ambulances all work separately
+- Patients carry paper reports and lose them
+- Lab reports are hard to understand
+- In an emergency, people do not know which ambulance or hospital is nearest
+
+### 3. Who we designed for (Empathize)
+- Patients: want quick booking and all records in one place
+- Doctors: want the patient's history before the visit
+- Hospitals: want organised appointments and staff
+- Ambulance drivers: want a clear pickup point
+- What people told us: [2 or 3 real answers from people you asked]
+
+### 4. Problem statement (Define)
+- Patients need one safe and simple place to find care, keep their records and get help in an emergency, because today these services are not connected.
+
+### 5. Our solution (Ideate)
+- One website for 8 types of users: patient, doctor, hospital, staff, ambulance driver, lab, pharmacy, super admin
+- Each user gets their own dashboard
+- Works on phone, tablet and laptop, in light and dark mode
+
+### 6. Main features
+- Find hospitals and doctors, book appointments
+- Online video consultation
+- Encrypted health records and lab report checker
+- Lab tests and medicine orders
+- Blood donors, insurance, and an emergency ID with QR code
+- AI health assistant
+
+### 7. Live ambulance demonstration
+- 15 simulated ambulances move on real roads around our university
+- The nearest free ambulance is assigned automatically
+- The map shows the route, the arrival time and each step of the trip
+- Clearly marked DEMO GPS: no real ambulance is contacted
+
+### 8. How it works (Prototype)
+- Website: React and Tailwind CSS
+- Server: Python Flask, with live updates through Socket.IO
+- Database: SQLite on the laptop, PostgreSQL online
+- Maps: OpenStreetMap
+- Picture: User -> Website -> Server -> Database
+
+### 9. Safety and privacy
+- Passwords are never stored as readable text
+- Health records are encrypted
+- One patient cannot open another patient's records
+- The server checks every user's permission on each request
+- Simulated data is always labelled
+
+### 10. Real hospital data
+- 218 real healthcare places within 10 km of our university
+- Source: OpenStreetMap
+- Missing information stays empty, we never invent it
+
+### 11. Testing (Test)
+- More than 300 automated tests of the server
+- Complete user journeys tested in a real browser
+- Tested on phone, tablet and laptop sizes
+- A problem we found and fixed: [choose one you can explain]
+
+### 12. Limitations
+- A student prototype, not a real emergency service
+- Payments run in test mode, no real money
+- The AI assistant uses our own health texts, because no paid AI service is connected yet
+- Hospital beds are not live data from hospitals
+
+### 13. Future scope
+- Connect to ABDM, India's digital health system
+- Work with real hospitals and ambulance services
+- Full AI answers in English and 6 Indian languages
+- Health data from smart watches
+
+### 14. Thank you
+- SMARTCARE: one platform, complete healthcare
+- Website: [public address]
+- Questions?
 
 ---
 

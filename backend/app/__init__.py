@@ -29,6 +29,7 @@ from app.routes.appointment_routes import appointment_bp
 from app.routes.auth_routes import auth_bp
 from app.routes.benefits_routes import benefits_bp
 from app.routes.blood_routes import blood_bp
+from app.routes.demo_fleet_routes import demo_fleet_bp
 from app.routes.diagnostics_routes import diagnostics_bp
 from app.routes.ecosystem_routes import eco_bp
 from app.routes.emergency_routes import emergency_bp, register_emergency_sockets
@@ -234,6 +235,7 @@ def create_app(seed: Optional[bool] = None) -> Flask:
         payment_bp,
         tele_bp,
         emergency_bp,
+        demo_fleet_bp,
         hfr_bp,
         aggregation_bp,
         maps_bp,

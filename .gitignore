@@ -55,3 +55,6 @@ android/app/build/
 *.aab
 local.properties
 .neon
+
+# Slides with the names and SRNs of the team stay on this computer
+/presentation/

@@ -28,7 +28,7 @@ function createAmbulanceIcon(heading = 0, isDispatched = true, vehicle = "") {
   });
 }
 
-function createPatientIcon() {
+export function createPatientIcon() {
   return L.divIcon({
     className: "",
     iconSize: [38, 38],
@@ -44,7 +44,7 @@ function createPatientIcon() {
   });
 }
 
-function createHospitalIcon() {
+export function createHospitalIcon() {
   return L.divIcon({
     className: "",
     iconSize: [34, 34],

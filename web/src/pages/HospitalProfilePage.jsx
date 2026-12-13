@@ -438,7 +438,7 @@ export function HospitalProfilePage() {
                     <p className="flex items-center gap-1 text-sc-muted"><Mail className="h-3 w-3 shrink-0" /> <span className="truncate">{show(h.email)}</span></p>
                     <p className="flex items-center gap-1 text-sc-muted">
                       <Globe className="h-3 w-3 shrink-0" />{" "}
-                      {h.website && !h.is_simulated ? (
+                      {/^https?:\/\//i.test(h.website || "") && !h.is_simulated ? (
                         <a href={h.website} target="_blank" rel="noreferrer" className="truncate text-sc-primary underline">{h.website.replace(/^https?:\/\/(www\.)?/, "")}</a>
                       ) : (
                         show(h.website)

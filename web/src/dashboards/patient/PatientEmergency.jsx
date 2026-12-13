@@ -5,7 +5,7 @@ import { DispatchTimeline } from "../../components/DispatchTimeline";
 import { EmergencyIdSettings } from "../../components/EmergencyId";
 import { AmbulanceOperators, RealEmergencyHospitals } from "../../components/EmergencyDirectory";
 import { LiveAmbulanceMap } from "../../components/LiveAmbulanceMap";
-import { Card, DemoTag, Field, inputClass, plainButton, primaryButton, words } from "../../components/PartnerUI";
+import { Card, DemoTag, Field, inputClass, plainButton, primaryButton, Segments, words } from "../../components/PartnerUI";
 import { ActionMessage } from "../../components/StatusViews";
 import { apiFetch } from "../../services/api";
 
@@ -88,9 +88,14 @@ function EmergencyHelp({ profile, gps, go }) {
           <h2 className="text-base font-bold">Book an ambulance in SMARTCARE</h2>
           <p className="mt-0.5 text-xs text-sc-muted">Goes to verified drivers registered here. It counts only after a driver accepts.</p>
         </div>
-        <button type="button" onClick={() => go("ambulance")} className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-sc-danger px-5 py-3 text-xs font-semibold text-white hover:bg-red-700">
-          <Ambulance className="h-4 w-4" /> Book an ambulance
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={() => go("ambulance", "demo")} className={`py-3 ${plainButton}`}>
+            Watch the demo fleet
+          </button>
+          <button type="button" onClick={() => go("ambulance")} className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-sc-danger px-5 py-3 text-xs font-semibold text-white hover:bg-red-700">
+            <Ambulance className="h-4 w-4" /> Book an ambulance
+          </button>
+        </div>
       </section>
     </div>
   );
@@ -332,16 +337,15 @@ export function PatientEmergency({ profile, hospitals, fleet, gps, activeTrip, s
 
   return (
     <div className="space-y-5">
-      <div role="group" aria-label="Section" className="inline-flex rounded-full bg-sc-surface p-1 text-xs font-semibold shadow-clinical">
-        {[
+      <Segments
+        label="Section"
+        value={view}
+        onChange={setView}
+        items={[
           ["help", "Emergency help"],
           ["demo", running ? "SOS demonstration (running)" : "SOS demonstration"],
-        ].map(([id, label]) => (
-          <button key={id} type="button" aria-pressed={view === id} onClick={() => setView(id)} className={`rounded-full px-4 py-2 ${view === id ? "bg-sc-primary text-white" : "text-sc-muted hover:text-sc-text"}`}>
-            {label}
-          </button>
-        ))}
-      </div>
+        ]}
+      />
       {view === "help" ? (
         <EmergencyHelp profile={profile} gps={gps} go={go} />
       ) : (

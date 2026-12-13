@@ -38,7 +38,7 @@ from app.middleware.auth_middleware import (
 from app.services.abdm_hfr_service import abdm_hfr_client
 from app.services.access_control import link_account_hospital
 from app.services.firebase_service import firebase_gw, utc_now_iso
-from app.services.partner_service import InvalidInput, invalid_input_response, notify, notify_admins, text_value
+from app.services.partner_service import InvalidInput, invalid_input_response, notify, notify_admins, number_value, part_value, text_value, web_address_value, web_link
 from app.services.user_service import get_user
 from app.services.data_classification import (
     SIMULATED_STATUS,
@@ -141,7 +141,7 @@ def _serialize_hospital_card(h: Hospital, lat: float | None = None, lng: float |
         "longitude": h.longitude,
         "phone": or_null(h.phone),
         "email": or_null(h.email),
-        "website": or_null(h.website),
+        "website": web_link(h.website),
         **public_fields(h, emg),
         "distance_km": dist,
         "estimated_travel_minutes": eta,
@@ -483,7 +483,7 @@ def build_sql_hospital_detail_payload(db, h: Hospital) -> dict:
             "longitude": h.longitude,
             "phone": or_null(h.phone),
             "email": or_null(h.email),
-            "website": or_null(h.website),
+            "website": web_link(h.website),
             **public_fields(h, emg),
             "registered_specialties": h.registered_specialties or [],
             "diagnostic_services": h.diagnostic_services or [],
@@ -753,16 +753,43 @@ def _map_position(data: dict) -> tuple[float, float] | None:
     return lat, lng
 
 
+# Text fields of a hospital and how long they may be (the same as the database columns).
+HOSPITAL_TEXT_FIELDS = {"name": 255, "facility_type": 80, "ownership_type": 60, "address": 1000, "state": 100, "district": 100, "city": 100, "pincode": 12, "phone": 40, "email": 180}
+EMERGENCY_COUNT_FIELDS = ("icu_beds_total", "icu_beds_available", "emergency_beds_total", "ventilators_available")
+MAX_EMERGENCY_COUNT = 100_000
+
+
+def _hospital_texts(data: dict) -> dict:
+    """The checked text fields that were sent."""
+    texts = {key: text_value(data, key, limit, label=key.replace("_", " ")) for key, limit in HOSPITAL_TEXT_FIELDS.items() if data.get(key) is not None}
+    if data.get("website") is not None:
+        texts["website"] = web_address_value(data, "website", 255, label="Website")
+    return texts
+
+
+def _emergency_counts(data: dict) -> dict:
+    """Only the numbers that were filled in: blank means "not reported", not 0."""
+    return {key: number_value(data, key, 0, MAX_EMERGENCY_COUNT, integer=True, label=key) for key in EMERGENCY_COUNT_FIELDS if data.get(key) not in (None, "")}
+
+
+def _amount(data: dict, key: str, high: float, *, integer: bool = False, default: float = 0) -> float:
+    return number_value(data, key, 0, high, integer=integer, label=key.replace("_", " ")) if data.get(key) not in (None, "") else default
+
+
 @hfr_bp.post("/hospitals/register")
 @require_auth(roles={ROLE_HOSPITAL_ADMIN, ROLE_SUPER_ADMIN})
 def register_hfr_hospital():
     data = request.get_json(silent=True) or {}
-    name = (data.get("name") or "").strip()
-    hfr_id = (data.get("hfr_facility_id") or "").strip().upper() or None
-    pincode = (data.get("pincode") or "").strip()
-    state = (data.get("state") or "").strip()
-    district = (data.get("district") or "").strip()
-    city = (data.get("city") or "").strip()
+    texts = _hospital_texts(data)
+    name, pincode, state, district, city = (texts.get(key, "") for key in ("name", "pincode", "state", "district", "city"))
+    hfr_id = text_value(data, "hfr_facility_id", 64).upper() or None
+    specialties = data.get("specialties") or []
+    if not isinstance(specialties, list) or len(specialties) > 60:
+        raise InvalidInput("specialties must be a list with at most 60 entries")
+    specialties = list(dict.fromkeys(filter(None, (text_value({"speciality": s}, "speciality", 150, label="Speciality") for s in specialties))))
+    counts = _emergency_counts(data)
+    trauma_level = text_value(data, "trauma_level", 40) or "Basic"
+    emergency_phone = text_value(data, "emergency_phone", 40) or texts.get("phone", "")
 
     if len(name) < 3 or not state or not city or not pincode:
         return jsonify({"error": "name, state, city, and pincode are required"}), 422
@@ -818,18 +845,18 @@ def register_hfr_hospital():
             id=hid,
             hfr_facility_id=hfr_id if abdm_match else None,
             name=name,
-            facility_type=data.get("facility_type", "Hospital"),
-            ownership_type=data.get("ownership_type", "Private"),
-            address=data.get("address", ""),
+            facility_type=texts.get("facility_type") or "Hospital",
+            ownership_type=texts.get("ownership_type") or "Private",
+            address=texts.get("address", ""),
             state=state,
             district=district or city,
             city=city,
             pincode=pincode,
             latitude=position[0] if position else None,
             longitude=position[1] if position else None,
-            phone=data.get("phone", ""),
-            email=data.get("email", g.current_user.get("email") or ""),
-            website=data.get("website", ""),
+            phone=texts.get("phone", ""),
+            email=texts.get("email", g.current_user.get("email") or ""),
+            website=texts.get("website", ""),
             registered_specialties=[],
             # Rule: NEVER automatically mark an unverified hospital as verified
             verification_status="pending_review",
@@ -859,17 +886,16 @@ def register_hfr_hospital():
                 )
             )
 
-        for spec in data.get("specialties") or []:
-            if str(spec).strip():
-                db.add(
-                    HospitalSpecialty(
-                        id=f"spec-{uuid.uuid4().hex[:10]}",
-                        hospital_id=hid,
-                        specialty_name=str(spec).strip(),
-                        source_type="hospital_submitted",
-                        is_verified=False,
-                    )
+        for spec in specialties:
+            db.add(
+                HospitalSpecialty(
+                    id=f"spec-{uuid.uuid4().hex[:10]}",
+                    hospital_id=hid,
+                    specialty_name=spec,
+                    source_type="hospital_submitted",
+                    is_verified=False,
                 )
+            )
 
         db.add(
             HospitalAdmin(
@@ -887,14 +913,11 @@ def register_hfr_hospital():
                 id=f"emg-svc-{uuid.uuid4().hex[:10]}",
                 hospital_id=hid,
                 emergency_24x7=bool(data.get("emergency_24x7", False)),
-                trauma_level=data.get("trauma_level", "Basic"),
-                icu_beds_total=int(data.get("icu_beds_total") or 0),
-                icu_beds_available=int(data.get("icu_beds_available") or 0),
-                emergency_beds_total=int(data.get("emergency_beds_total") or 0),
-                ventilators_available=int(data.get("ventilators_available") or 0),
+                trauma_level=trauma_level,
+                **{key: counts.get(key, 0) for key in EMERGENCY_COUNT_FIELDS},
                 blood_bank_available=bool(data.get("blood_bank_available", False)),
                 ambulance_available=bool(data.get("ambulance_available", False)),
-                emergency_phone=data.get("emergency_phone", data.get("phone", "")),
+                emergency_phone=emergency_phone,
             )
         )
 
@@ -929,29 +952,20 @@ def register_hfr_hospital():
 
 # What a verification is about; changing one of these asks for a new review.
 IDENTITY_FIELDS = ("name", "state", "city", "pincode")
-EMERGENCY_COUNT_FIELDS = ("icu_beds_total", "icu_beds_available", "emergency_beds_total", "ventilators_available")
-MAX_EMERGENCY_COUNT = 100_000
 
 
 @hfr_bp.put("/hospitals/<hospital_id>")
 @require_auth(roles={ROLE_HOSPITAL_ADMIN, ROLE_SUPER_ADMIN})
 def update_hfr_hospital(hospital_id: str):
     data = request.get_json(silent=True) or {}
-    # Validate capacity numbers before anything is written (a bad value used to raise a 500 midway).
-    em_in = data.get("emergency_services")
-    if em_in:
-        if not isinstance(em_in, dict):
-            return jsonify({"error": "emergency_services must be an object", "error_code": "VALIDATION_ERROR"}), 422
-        for key in EMERGENCY_COUNT_FIELDS:
-            if key in em_in and em_in[key] not in (None, ""):
-                try:
-                    count = int(em_in[key])
-                except (TypeError, ValueError):
-                    return jsonify({"error": f"{key} must be a whole number", "error_code": "VALIDATION_ERROR"}), 422
-                if not 0 <= count <= MAX_EMERGENCY_COUNT:
-                    return jsonify(
-                        {"error": f"{key} must be between 0 and {MAX_EMERGENCY_COUNT}", "error_code": "VALIDATION_ERROR"}
-                    ), 422
+    # Everything is checked before anything is written.
+    texts = _hospital_texts(data)
+    if len(texts.get("name", "---")) < 3:
+        raise InvalidInput("The name must have at least 3 characters")
+    em = part_value(data, "emergency_services")
+    counts = _emergency_counts(em)
+    em_texts = {key: text_value(em, key, 40, label=key.replace("_", " ")) for key in ("trauma_level", "emergency_phone") if key in em}
+    dep, tr, doc, fac = (part_value(data, key) for key in ("add_department", "add_treatment", "add_doctor", "add_facility"))
     try:
         position = _map_position(data)
     except ValueError as exc:
@@ -985,16 +999,15 @@ def update_hfr_hospital(hospital_id: str):
 
         if h.is_verified and not is_super_admin(g.current_user):
             # The review was about this name in this place. After a change somebody has to look again.
-            review_again = any(data.get(f) is not None and str(data[f]).strip() != (getattr(h, f) or "") for f in IDENTITY_FIELDS)
+            review_again = any(f in texts and texts[f] != (getattr(h, f) or "") for f in IDENTITY_FIELDS)
             if review_again:
                 h.is_verified = False
                 h.verification_status = "pending_review"
                 h.nationwide_status = "Pending verification"
                 h.verification_evidence_reference = ""
 
-        for field in ["name", "facility_type", "ownership_type", "address", "state", "district", "city", "pincode", "phone", "email", "website"]:
-            if data.get(field) is not None:
-                setattr(h, field, str(data[field]).strip())
+        for field, value in texts.items():
+            setattr(h, field, value)
         if position:
             h.latitude, h.longitude = position
         if "hfr_facility_id" in data:
@@ -1005,103 +1018,99 @@ def update_hfr_hospital(hospital_id: str):
                 h.hfr_facility_id = new_hfr
 
         # Optional additions of departments, specialties, treatments, doctors, facilities, emergency
-        if data.get("add_department"):
-            dep = data["add_department"]
-            if dep.get("name"):
-                db.add(
-                    HospitalDepartment(
-                        id=f"dept-{uuid.uuid4().hex[:10]}",
-                        hospital_id=h.id,
-                        name=dep["name"].strip(),
-                        head_doctor_name=dep.get("head_doctor_name", ""),
-                        floor_or_wing=dep.get("floor_or_wing", ""),
-                        is_24x7=bool(dep.get("is_24x7", False)),
-                        data_source="hospital_submitted",
-                    )
+        if dep:
+            db.add(
+                HospitalDepartment(
+                    id=f"dept-{uuid.uuid4().hex[:10]}",
+                    hospital_id=h.id,
+                    name=text_value(dep, "name", 150, required=True, label="Department name"),
+                    head_doctor_name=text_value(dep, "head_doctor_name", 150, label="Head doctor"),
+                    floor_or_wing=text_value(dep, "floor_or_wing", 80, label="Floor or wing"),
+                    is_24x7=bool(dep.get("is_24x7", False)),
+                    data_source="hospital_submitted",
                 )
+            )
 
-        if data.get("add_specialty"):
-            sp = str(data["add_specialty"]).strip()
-            if sp:
-                db.add(
-                    HospitalSpecialty(
-                        id=f"spec-{uuid.uuid4().hex[:10]}",
-                        hospital_id=h.id,
-                        specialty_name=sp,
-                        source_type="hospital_submitted",
-                        is_verified=False,
-                    )
+        speciality = text_value(data, "add_specialty", 150, label="Speciality")
+        if speciality:
+            db.add(
+                HospitalSpecialty(
+                    id=f"spec-{uuid.uuid4().hex[:10]}",
+                    hospital_id=h.id,
+                    specialty_name=speciality,
+                    source_type="hospital_submitted",
+                    is_verified=False,
                 )
+            )
 
-        if data.get("add_treatment"):
-            tr = data["add_treatment"]
-            if tr.get("treatment_name"):
-                disease_id = tr.get("disease_id")
-                if not disease_id and tr.get("disease_name"):
-                    dname = tr["disease_name"].strip()
-                    dis = db.query(Disease).filter(func.lower(Disease.name) == dname.lower()).first()
-                    if not dis:
-                        dis = Disease(
-                            id=f"dis-{uuid.uuid4().hex[:8]}",
-                            name=dname,
-                            icd10_code=tr.get("icd10_code", ""),
-                            category=tr.get("disease_category", "General"),
-                        )
-                        db.add(dis)
-                        db.flush()
-                    disease_id = dis.id
-
-                db.add(
-                    HospitalTreatment(
-                        id=f"trt-{uuid.uuid4().hex[:10]}",
-                        hospital_id=h.id,
-                        disease_id=disease_id,
-                        treatment_name=tr["treatment_name"].strip(),
-                        procedure_summary=tr.get("procedure_summary", ""),
-                        estimated_min_cost_inr=float(tr.get("estimated_min_cost_inr") or 0),
-                        estimated_max_cost_inr=float(tr.get("estimated_max_cost_inr") or 0),
-                        exclusions=tr.get("exclusions", ""),
-                        verification_status="pending_review",
-                        data_source="hospital_submitted",
+        if tr:
+            treatment_name = text_value(tr, "treatment_name", 200, required=True, label="Treatment name")
+            min_cost, max_cost = (_amount(tr, key, 100_000_000) for key in ("estimated_min_cost_inr", "estimated_max_cost_inr"))
+            if max_cost and min_cost > max_cost:
+                raise InvalidInput("The lowest cost cannot be higher than the highest cost")
+            disease_id = text_value(tr, "disease_id", 64) or None
+            if disease_id and not db.get(Disease, disease_id):
+                raise InvalidInput("This disease is not in the list")
+            dname = text_value(tr, "disease_name", 180, label="Disease")
+            if not disease_id and dname:
+                dis = db.query(Disease).filter(func.lower(Disease.name) == dname.lower()).first()
+                if not dis:
+                    dis = Disease(
+                        id=f"dis-{uuid.uuid4().hex[:8]}",
+                        name=dname,
+                        icd10_code=text_value(tr, "icd10_code", 32, label="ICD-10 code"),
+                        category=text_value(tr, "disease_category", 100, label="Disease category") or "General",
                     )
-                )
+                    db.add(dis)
+                    db.flush()
+                disease_id = dis.id
 
-        if data.get("add_doctor"):
-            doc = data["add_doctor"]
-            if doc.get("full_name"):
-                db.add(
-                    Doctor(
-                        id=f"hfr-doc-{uuid.uuid4().hex[:10]}",
-                        hospital_id=h.id,
-                        hpr_id=doc.get("hpr_id"),
-                        full_name=doc["full_name"].strip(),
-                        medical_registration_number=doc.get("medical_registration_number", ""),
-                        qualification=doc.get("qualification", ""),
-                        specialty=doc.get("specialty", ""),
-                        experience_years=int(doc.get("experience_years") or 0),
-                        consultation_fee_inr=float(doc.get("consultation_fee_inr") or 0),
-                        is_verified=False,
-                    )
+            db.add(
+                HospitalTreatment(
+                    id=f"trt-{uuid.uuid4().hex[:10]}",
+                    hospital_id=h.id,
+                    disease_id=disease_id,
+                    treatment_name=treatment_name,
+                    procedure_summary=text_value(tr, "procedure_summary", 2000, label="Description"),
+                    estimated_min_cost_inr=min_cost,
+                    estimated_max_cost_inr=max_cost,
+                    exclusions=text_value(tr, "exclusions", 1000, label="Exclusions"),
+                    verification_status="pending_review",
+                    data_source="hospital_submitted",
                 )
+            )
 
-        if data.get("add_facility"):
-            fac = data["add_facility"]
-            if fac.get("facility_name"):
-                db.add(
-                    HospitalFacility(
-                        id=f"fac-{uuid.uuid4().hex[:10]}",
-                        hospital_id=h.id,
-                        facility_name=fac["facility_name"].strip(),
-                        category=fac.get("category", "equipment"),
-                        capacity_count=int(fac.get("capacity_count") or 1),
-                        is_available=bool(fac.get("is_available", True)),
-                        notes=fac.get("notes", ""),
-                        data_source="hospital_submitted",
-                    )
+        if doc:
+            db.add(
+                Doctor(
+                    id=f"hfr-doc-{uuid.uuid4().hex[:10]}",
+                    hospital_id=h.id,
+                    hpr_id=text_value(doc, "hpr_id", 64) or None,
+                    full_name=text_value(doc, "full_name", 180, required=True, label="Doctor's name"),
+                    medical_registration_number=text_value(doc, "medical_registration_number", 100, label="Registration number"),
+                    qualification=text_value(doc, "qualification", 180, label="Qualification"),
+                    specialty=text_value(doc, "specialty", 150, label="Speciality"),
+                    experience_years=_amount(doc, "experience_years", 80, integer=True),
+                    consultation_fee_inr=_amount(doc, "consultation_fee_inr", 1_000_000),
+                    is_verified=False,
                 )
+            )
 
-        if data.get("emergency_services"):
-            em = data["emergency_services"]
+        if fac:
+            db.add(
+                HospitalFacility(
+                    id=f"fac-{uuid.uuid4().hex[:10]}",
+                    hospital_id=h.id,
+                    facility_name=text_value(fac, "facility_name", 150, required=True, label="Facility name"),
+                    category=text_value(fac, "category", 60, label="Category") or "equipment",
+                    capacity_count=_amount(fac, "capacity_count", MAX_EMERGENCY_COUNT, integer=True, default=1),
+                    is_available=bool(fac.get("is_available", True)),
+                    notes=text_value(fac, "notes", 1000, label="Notes"),
+                    data_source="hospital_submitted",
+                )
+            )
+
+        if em:
             svc = h.emergency_service
             if not svc:
                 svc = HospitalEmergencyService(id=f"emg-svc-{uuid.uuid4().hex[:10]}", hospital_id=h.id)
@@ -1109,14 +1118,8 @@ def update_hfr_hospital(hospital_id: str):
             for k in ["emergency_24x7", "blood_bank_available", "ambulance_available"]:
                 if k in em:
                     setattr(svc, k, bool(em[k]))
-            for k in EMERGENCY_COUNT_FIELDS:
-                # Blank means "not reported": leave the stored value alone instead of writing 0.
-                if k in em and em[k] not in (None, ""):
-                    setattr(svc, k, int(em[k]))
-            if "trauma_level" in em:
-                svc.trauma_level = str(em["trauma_level"])
-            if "emergency_phone" in em:
-                svc.emergency_phone = str(em["emergency_phone"])
+            for k, value in {**counts, **em_texts}.items():
+                setattr(svc, k, value)
 
     log_audit(
         actor_user_id=g.current_user["id"],

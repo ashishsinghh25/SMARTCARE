@@ -22,7 +22,6 @@ from datetime import datetime, timezone
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Optional
-from urllib.parse import urlparse
 
 from sqlalchemy.orm import Session
 
@@ -38,6 +37,7 @@ from app.db.models import (
 )
 from app.services.facility_directory import DIRECTORY_SOURCE_TYPE, base_category
 from app.services.nationwide_import_service import SOURCE_CATALOG, _ensure_import_source
+from app.services.partner_service import is_web_address
 
 DEFAULT_DATA_FILE = Path(__file__).resolve().parents[2] / "data" / "directory" / "sapthagiri_10km.json"
 FACILITY_TYPES = {"Hospital", "Nursing Home", "Government Health Centre", "Clinic", "Dental Clinic", "Diagnostic Centre", "Pharmacy"}
@@ -68,11 +68,6 @@ def distance_km(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
     p1, p2 = math.radians(lat1), math.radians(lat2)
     a = math.sin((p2 - p1) / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(math.radians(lng2 - lng1) / 2) ** 2
     return 2 * 6371.0 * math.asin(math.sqrt(a))
-
-
-def _is_web_address(value: Any) -> bool:
-    parsed = urlparse(str(value or ""))
-    return parsed.scheme in {"http", "https"} and bool(parsed.netloc)
 
 
 def core_name(name: str) -> str:
@@ -110,11 +105,11 @@ def validate_directory(data: dict[str, Any]) -> list[str]:
         for key in ("phone", "emergency_phone", "ambulance_phone"):
             if f.get(key) is not None and not PHONE_PATTERN.match(str(f[key])):
                 problems.append(f"{where} {key} is not a usable phone number")
-        if f.get("website") is not None and not _is_web_address(f["website"]):
+        if f.get("website") is not None and not is_web_address(f["website"]):
             problems.append(f"{where} website is not a web address")
         if f.get("pincode") is not None and not re.match(r"^[1-9][0-9]{5}$", str(f["pincode"])):
             problems.append(f"{where} PIN code is not valid")
-        if f.get("emergency_24x7") and not _is_web_address(f.get("emergency_source")):
+        if f.get("emergency_24x7") and not is_web_address(f.get("emergency_source")):
             problems.append(f"{where} claims 24x7 emergency without a source page")
         if int(f.get("separate_sources") or 0) < 2:
             problems.append(f"{where} is confirmed by fewer than two sources")
@@ -127,7 +122,7 @@ def validate_directory(data: dict[str, Any]) -> list[str]:
             elif identity in seen_records:
                 problems.append(f"{where} source record {identity} is used for two places")
             seen_records.add(identity)
-            if not _is_web_address(s.get("url")) or not s.get("checked_at"):
+            if not is_web_address(s.get("url")) or not s.get("checked_at"):
                 problems.append(f"{where} a source has no address or no checked date")
     for o in data.get("ambulance_operators") or []:
         where = f"{o.get('id')}:"
@@ -136,7 +131,7 @@ def validate_directory(data: dict[str, Any]) -> list[str]:
         seen_ids.add(o.get("id"))
         if not o.get("name") or o.get("provider_type") not in OPERATOR_TYPES:
             problems.append(f"{where} no name or unknown operator type")
-        if not _is_web_address(o.get("source_url")) or not o.get("evidence") or not o.get("checked_at"):
+        if not is_web_address(o.get("source_url")) or not o.get("evidence") or not o.get("checked_at"):
             problems.append(f"{where} an operator needs a source page, what it says and the checked date")
         if o.get("phone") is not None and not PHONE_PATTERN.match(str(o["phone"])):
             problems.append(f"{where} phone is not a usable phone number")

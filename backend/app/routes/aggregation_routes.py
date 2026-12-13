@@ -19,8 +19,10 @@ from app.middleware.auth_middleware import (
 )
 from app.services.data_classification import SIMULATED_STATUS, is_simulated_hospital
 from app.services.hospital_aggregation_service import aggregation_service
+from app.services.partner_service import InvalidInput, invalid_input_response, web_address_value
 
 aggregation_bp = Blueprint("aggregation", __name__, url_prefix="/api/aggregation")
+aggregation_bp.register_error_handler(InvalidInput, invalid_input_response)
 
 
 @aggregation_bp.get("/sources")
@@ -130,16 +132,16 @@ def import_source_record(record_id: str):
 @aggregation_bp.post("/records/<record_id>/retry")
 @require_auth(roles={ROLE_SUPER_ADMIN})
 def retry_failed_record(record_id: str):
-    data = request.get_json(silent=True) or {}
+    patch = (request.get_json(silent=True) or {}).get("patch") or {}
+    if not isinstance(patch, dict) or any(not isinstance(v, str) or len(v) > 500 for v in patch.values()):
+        return jsonify({"error": "patch must hold corrected fields as text (at most 500 characters each)", "error_code": "VALIDATION_ERROR"}), 422
     with get_db_session() as db:
         rec = db.get(HospitalSourceRecord, record_id)
         if not rec:
             return jsonify({"error": "Record not found"}), 404
         # Allow admin to patch missing fields on retry
-        if data.get("patch"):
-            payload = dict(rec.normalized_payload or {})
-            payload.update(data["patch"])
-            rec.normalized_payload = payload
+        if patch:
+            rec.normalized_payload = {**(rec.normalized_payload or {}), **patch}
         rec.import_status = "pending_import"
         rec.error_message = ""
 
@@ -168,6 +170,8 @@ def manual_correct_hospital(hospital_id: str):
         if not h:
             return jsonify({"error": "Hospital not found"}), 404
         fs = dict(h.field_sources or {})
+        if data.get("website"):
+            web_address_value(data, "website", 255, label="Website")
         editable = ["name", "address", "city", "district", "state", "pincode", "phone", "email", "website", "facility_type", "ownership_type"]
         for fld in editable:
             if fld in data and data[fld] is not None:

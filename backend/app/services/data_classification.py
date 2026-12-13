@@ -33,7 +33,8 @@ def is_simulated_document(doc: Mapping[str, Any] | None) -> bool:
     """A store document (hospital, doctor profile, ...) that holds fictional demo data."""
     if not doc:
         return False
-    return doc.get("data_classification") == DATA_SIMULATED or bool(doc.get("is_mock_data"))
+    # The status is checked too: until 2026-12-13 publishing free beds overwrote the first field.
+    return doc.get("data_classification") == DATA_SIMULATED or bool(doc.get("is_mock_data")) or doc.get("verification_status") == SIMULATED_STATUS
 
 
 def classify_document(doc: Mapping[str, Any] | None) -> str:

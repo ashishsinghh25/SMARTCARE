@@ -65,6 +65,17 @@ Base URL: `http://localhost:5000`
   - Socket.IO: `join_ambulance_booking` {booking_id, token} → private room; events `ambulance_booking_location`, `ambulance_booking_update`, `ambulance_tracking_update`
 - Legacy SOS (`POST /api/emergency/request`) is DEMO TRACKING only: simulated units and hospitals, labelled DEMO GPS. `GET /api/emergency/track/<trip_id>` and `join_trip_tracking` need the owner's signed share link (`POST /api/emergency/trip/<id>/share`) or a signed-in viewer allowed to see the trip.
 
+## Live fleet demonstration (`/api/demo-fleet`)
+Only simulated ambulances, marked SIMULATED_DEMO and DEMO GPS. They have their own collections (`demo_fleet`, `demo_fleet_bookings`) and never mix with real vehicles or bookings.
+- `GET /api/demo-fleet` (signed in): every vehicle with its place right now. A vehicle on somebody else's trip is listed without its position.
+- `GET /api/demo-fleet/options`: pickup points and hospitals to choose from
+- `GET /api/demo-fleet/bookings`: own demonstrations; the Super Admin sees all
+- `POST /api/demo-fleet/bookings` (patient) {lat, lng, label, destination_id}: assigns the nearest free vehicle
+- `POST /api/demo-fleet/bookings/<id>/cancel` (owner or Super Admin)
+- `POST /api/demo-fleet/control` (Super Admin) {action}: enable, disable, start, pause, resume, reset
+- `PATCH /api/demo-fleet/settings` (Super Admin): size, radius_km, speed
+- Positions are calculated from the clock when somebody asks. No program runs in the background.
+
 ## Care Ecosystem, Notifications & Admin (`/api/...`)
 - `GET/POST /api/medicines/reminders` (`schedule_times` up to 8 a day, `start_date`, `end_date`), `POST /api/medicines/reminders/<id>/log` {status: taken | skipped}, `DELETE /api/medicines/reminders/<id>`
 - `GET /api/notifications` (also writes reminders that are due: visits, medicines, insurance), `POST /api/notifications/read-all`, `PATCH /api/notifications/<id>/read`

@@ -39,7 +39,7 @@ Use a demo account, or create your own on the registration page. The password of
 | Lab | `demo.lab@example.org` |
 | Pharmacy | `demo.pharmacy@example.org` |
 
-After 10 sign-ins to one account within 10 minutes, the server asks you to wait. This protects against password guessing.
+After 10 wrong passwords for one account within 10 minutes, the server asks you to wait. This protects against password guessing.
 
 There is no public super admin account. The README explains how to create your own.
 
@@ -70,7 +70,15 @@ There is no public super admin account. The README explains how to create your o
 
 If the picture does not connect, use the messages or the phone number in the room. Some networks, above all mobile ones, need a relay server (TURN). It is not set up yet, and System Status says so.
 
-## 5. Emergency QR code
+## 5. Try the live ambulance demonstration
+
+1. As the patient, open **Ambulance Tracking** and choose **Live fleet demonstration**.
+2. Choose a pickup point from the list, or click on the map.
+3. Choose **Request the nearest demo ambulance**. The map shows the route, the arrival time and every step until the hospital.
+
+All ambulances on this page are simulated and marked DEMO GPS. Nobody is contacted. Your super admin can start, pause and reset the demonstration, and change the number of vehicles and the speed, under **Demo ambulances** in the admin dashboard.
+
+## 6. Emergency QR code
 
 1. As the patient, open **Emergency Services**.
 2. Choose what the card shows, and who may open it: medical staff only, or everyone who scans it.
@@ -78,7 +86,7 @@ If the picture does not connect, use the messages or the phone number in the roo
 
 You get a message each time somebody opens your card. After **Get a new code**, the old picture stops working.
 
-## 6. What the labels mean
+## 7. What the labels mean
 
 | Label | Meaning |
 |---|---|
@@ -86,13 +94,14 @@ You get a message each time somebody opens your card. After **Get a new code**, 
 | DEMO | A practice version with invented data |
 | NOT CONFIGURED | Needs an account or key that has not been entered yet |
 | ERROR | Connected, but the last request failed |
+| DEMO GPS | The position on the map is simulated |
 | SIMULATED DEMO | An invented hospital, doctor or ambulance, only for showing the app |
 
-## 7. Connect real services (optional)
+## 8. Connect real services (optional)
 
 Copy `.env.example` to `.env` in `D:\DTI PROJECT` and fill in what you have. The file explains every line. Never send `.env` to anybody and never upload it to GitHub.
 
-## 8. Android app
+## 9. Android app
 
 1. Open Android Studio, choose **Open**, and select `D:\DTI PROJECT\android`.
 2. Wait until Gradle has finished.

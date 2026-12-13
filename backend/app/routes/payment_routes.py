@@ -15,8 +15,10 @@ from app.services import integration_health
 from app.services.access_control import managed_hospital_ids
 from app.models.schemas import DATA_LIVE, DATA_SIMULATED
 from app.services.firebase_service import firebase_gw, utc_now_iso
+from app.services.partner_service import InvalidInput, invalid_input_response, part_value
 
 payment_bp = Blueprint("payments", __name__, url_prefix="/api/payments")
+payment_bp.register_error_handler(InvalidInput, invalid_input_response)
 
 
 def _doctor_consultation_fee(doctor_id: str) -> Optional[float]:
@@ -168,7 +170,9 @@ def payment_webhook():
         if not settings.RAZORPAY_WEBHOOK_SECRET or not hmac.compare_digest(expected, request.headers.get("X-Razorpay-Signature") or ""):
             return jsonify({"error": "Invalid webhook signature", "error_code": "INVALID_SIGNATURE"}), 400
     payload = request.get_json(silent=True) or {}
-    event_id = payload.get("event_id") or payload.get("payload", {}).get("payment", {}).get("entity", {}).get("id")
+    event_id = payload.get("event_id") or part_value(part_value(part_value(payload, "payload"), "payment"), "entity").get("id")
+    if event_id and not isinstance(event_id, str):
+        raise InvalidInput("event_id must be text")
     if event_id and firebase_gw.store.get_ephemeral(f"rzp_wh:{event_id}"):
         return jsonify({"status": "duplicate_ignored"}), 200
     if event_id:

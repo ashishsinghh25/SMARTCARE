@@ -56,6 +56,19 @@ export function Card({ title, action, children }) {
   );
 }
 
+/** A row of round buttons to switch between parts of one page. items: [id, words]. */
+export function Segments({ label, value, onChange, items }) {
+  return (
+    <div role="group" aria-label={label} className="inline-flex max-w-full flex-wrap rounded-3xl bg-sc-surface p-1 text-xs font-semibold shadow-clinical">
+      {items.map(([id, words]) => (
+        <button key={id} type="button" aria-pressed={value === id} onClick={() => onChange(id)} className={`rounded-full px-4 py-2 ${value === id ? "bg-sc-primary text-white" : "text-sc-muted hover:text-sc-text"}`}>
+          {words}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export function Field({ label, children }) {
   return (
     <label className="block text-xs">

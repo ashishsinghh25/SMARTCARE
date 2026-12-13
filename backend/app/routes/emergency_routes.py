@@ -232,6 +232,16 @@ def _emit_trip_status(trip: dict) -> None:
         socketio.emit("trip_status_update", payload, to=room)
 
 
+def _release_unit(ambulance_id: str) -> None:
+    """The registry row of an ambulance is free again after its SOS trip."""
+    with get_db_session() as db:
+        unit = db.get(AmbulanceUnit, ambulance_id)
+        if unit:
+            unit.is_available = True
+            unit.current_trip_id = None
+            unit.destination_hospital_name = ""
+
+
 def _advance_trip_simulation_step(trip_id: str) -> dict | None:
     trip = firebase_gw.store.get_doc("trips", trip_id)
     if not trip or trip.get("status") in {"completed", "cancelled"}:
@@ -292,6 +302,7 @@ def _advance_trip_simulation_step(trip_id: str) -> dict | None:
             },
             merge=True,
         )
+        _release_unit(trip["ambulance_id"])
         firebase_gw.store.set_doc("emergency_requests", trip["emergency_request_id"], {"status": "completed"}, merge=True)
         _emit_location_and_status(updated_trip, trip["ambulance_id"], final_pt["lat"], final_pt["lng"], 0, heading, "simulated_demo", "DEMO / SIMULATED", updated_at)
         _emit_trip_status(updated_trip)
@@ -799,6 +810,8 @@ def _signed_in_caller() -> dict | None:
 def _for_anonymous(ambulance: dict) -> dict:
     """A vehicle as anyone on the internet may see it: no driver, no trip and no live position of a real unit."""
     out = {k: v for k, v in ambulance.items() if k != "contact_phone"}
+    if any(c.isdigit() for c in out.get("driver_phone") or ""):
+        out["driver_phone"] = _mask_phone(out["driver_phone"])
     if out.get("is_simulated"):
         return out
     for private in ("driver_id", "driver_name", "current_trip_id", "destination_hospital_name", "lat", "lng", "speed_kmh", "heading_deg"):
@@ -806,6 +819,17 @@ def _for_anonymous(ambulance: dict) -> dict:
     if out.get("distance_km") is not None:
         out["distance_km"] = float(round(out["distance_km"]))
     return out
+
+
+def _for_signed_in(user: dict | None, ambulance: dict) -> dict:
+    """A vehicle as this account may see it. A free ambulance can be found and phoned by everyone who is
+    signed in. One that is on somebody's trip shows where that person is, so only verified ambulance and
+    hospital teams see it, and never a demo account (its password is public)."""
+    if user is None:
+        return _for_anonymous(ambulance)
+    free = ambulance.get("is_available") and not ambulance.get("current_trip_id")
+    team = user.get("role") in FLEET_ROLES and user.get("is_verified") and not is_simulated_document(user)
+    return ambulance if ambulance.get("is_simulated") or free or team else _for_anonymous(ambulance)
 
 
 @emergency_bp.get("/emergency/fleet/public")
@@ -1541,19 +1565,18 @@ def nearby_ambulances():
     if lat is not None and lng is not None and not _valid_gps_coords(lat, lng):
         return jsonify({"error": "Valid lat and lng required"}), 422
 
-    is_authed = _signed_in_caller() is not None
+    caller = _signed_in_caller()
     ambs = _collect_unified_ambulances(
         include_mock=include_mock,
         verified_only=verified_only,
-        reveal_contact=is_authed,
+        reveal_contact=caller is not None,
         user_lat=lat,
         user_lng=lng,
         radius_km=radius_km if (lat is not None and lng is not None) else None,
     )
     if available_only:
         ambs = [a for a in ambs if a.get("is_available")]
-    if not is_authed:
-        ambs = [_for_anonymous(a) for a in ambs]
+    ambs = [_for_signed_in(caller, a) for a in ambs]
     return jsonify(
         {
             "ambulances": ambs,
@@ -1567,7 +1590,7 @@ def nearby_ambulances():
 @require_auth()
 def list_ambulances():
     ambs = _collect_unified_ambulances(include_mock=True, reveal_contact=True)
-    return jsonify({"ambulances": ambs}), 200
+    return jsonify({"ambulances": [_for_signed_in(g.current_user, a) for a in ambs]}), 200
 
 
 @emergency_bp.put("/ambulance/<ambulance_id>/location")
@@ -2093,20 +2116,18 @@ def update_trip_status(trip_id: str):
 
     timeline = _append_timeline(trip, new_status, data.get("note"))
     updates = {"status": new_status, "timeline": timeline}
-    if data.get("eta_minutes") is not None:
-        updates["eta_minutes"] = int(data["eta_minutes"])
+    eta_minutes, error = _optional_number(data, "eta_minutes", 0, 1440)
+    if error:
+        return jsonify({"error": error}), 422
+    if eta_minutes is not None:
+        updates["eta_minutes"] = int(eta_minutes)
 
     if new_status in {"completed", "cancelled"}:
         _stop_sim_thread(trip_id)
         updates["tracking_active"] = False
         updates["simulation_running"] = False
         firebase_gw.store.set_doc("ambulances", trip["ambulance_id"], {"is_available": True, "current_trip_id": None, "speed_kmh": 0}, merge=True)
-        with get_db_session() as db:
-            sql_u = db.get(AmbulanceUnit, trip["ambulance_id"])
-            if sql_u:
-                sql_u.is_available = True
-                sql_u.current_trip_id = None
-                sql_u.destination_hospital_name = ""
+        _release_unit(trip["ambulance_id"])
 
     updated = firebase_gw.store.set_doc("trips", trip_id, updates, merge=True)
     firebase_gw.store.set_doc("emergency_requests", trip["emergency_request_id"], {"status": new_status}, merge=True)
@@ -2565,12 +2586,17 @@ def _resolve_socket_user(token: str) -> dict | None:
     return None if error else user
 
 
+def _texts_of(data) -> dict:
+    """The text fields of a live message; anything of another shape counts as not sent."""
+    return {k: v for k, v in data.items() if isinstance(v, str)} if isinstance(data, dict) else {}
+
+
 def register_emergency_sockets(socketio):
     @socketio.on("join_trip_tracking")
-    def on_join_trip(data):
+    def on_join_trip(data=None):
         # The trip room carries the (DEMO) ambulance position, status and ETA. It is not public: joining
         # needs a signed-in viewer allowed to see the trip, or the patient's signed share link.
-        data = data or {}
+        data = _texts_of(data)
         trip_id = str(data.get("trip_id") or "")
         trip = firebase_gw.store.get_doc("trips", trip_id) if trip_id else None
         if not trip or not _can_open_trip_link(trip, str(data.get("share") or ""), str(data.get("token") or "")):
@@ -2580,8 +2606,8 @@ def register_emergency_sockets(socketio):
         emit("trip_tracking_joined", {"trip_id": trip_id})
 
     @socketio.on("leave_trip_tracking")
-    def on_leave_trip(data):
-        trip_id = (data or {}).get("trip_id")
+    def on_leave_trip(data=None):
+        trip_id = _texts_of(data).get("trip_id")
         if trip_id:
             leave_room(f"trip:{trip_id}")
 
@@ -2589,7 +2615,7 @@ def register_emergency_sockets(socketio):
     def on_join_fleet(data=None):
         """Dispatch feed with patient details: authenticated hospital admins/staff get their own
         hospitals' rooms, super admins the all-hospitals room. Anyone else is refused."""
-        user = _resolve_socket_user((data or {}).get("token", ""))
+        user = _resolve_socket_user(_texts_of(data).get("token", ""))
         if not user:
             emit("fleet_dispatch_error", {"error": "Authentication is required for the dispatch feed"})
             return
@@ -2605,8 +2631,8 @@ def register_emergency_sockets(socketio):
         emit("fleet_dispatch_joined", {"rooms": len(joined)})
 
     @socketio.on("join_ambulance_booking")
-    def on_join_ambulance_booking(data):
-        data = data or {}
+    def on_join_ambulance_booking(data=None):
+        data = _texts_of(data)
         user = _resolve_socket_user(data.get("token", ""))
         booking_id = (data.get("booking_id") or "").strip()
         if not user or not booking_id:
@@ -2624,8 +2650,8 @@ def register_emergency_sockets(socketio):
         emit("booking_tracking_joined", {"booking_id": booking_id})
 
     @socketio.on("join_ambulance_driver_queue")
-    def on_join_ambulance_driver_queue(data):
-        data = data or {}
+    def on_join_ambulance_driver_queue(data=None):
+        data = _texts_of(data)
         user = _resolve_socket_user(data.get("token", ""))
         if not user or not is_ambulance_driver(user):
             emit("booking_tracking_error", {"error": "Verified driver authentication is required"})

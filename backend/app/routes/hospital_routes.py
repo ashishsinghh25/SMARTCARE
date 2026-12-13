@@ -11,7 +11,8 @@ from app.middleware.auth_middleware import (
     log_audit,
     require_auth,
 )
-from app.models.schemas import DATA_USER_ENTERED, DATA_VERIFIED_PROVIDER
+from app.db.demo_identity import SIMULATED_STATUS
+from app.models.schemas import DATA_SIMULATED, DATA_USER_ENTERED, DATA_VERIFIED_PROVIDER
 from app.services.access_control import managed_hospital_ids
 from app.services.data_classification import (
     GENUINE_VERIFIED,
@@ -24,7 +25,7 @@ from app.services.data_classification import (
     label_document,
 )
 from app.services.firebase_service import firebase_gw
-from app.services.partner_service import InvalidInput, invalid_input_response, number_value, text_value
+from app.services.partner_service import InvalidInput, bool_value, invalid_input_response, number_value, text_value
 from app.services.user_service import update_user
 
 hospital_bp = Blueprint("hospitals", __name__, url_prefix="/api")
@@ -32,6 +33,11 @@ hospital_bp.register_error_handler(InvalidInput, invalid_input_response)
 
 # The staff invite code lets someone join a hospital's team: only its administrators may see it.
 PRIVATE_HOSPITAL_FIELDS = ("invite_code", "admin_user_id")
+
+
+def _entry_label(hospital: dict) -> str:
+    """Honesty label of something this hospital's administrator enters: demo hospitals stay demo."""
+    return DATA_SIMULATED if classify_document(hospital) == SIMULATED_DEMO else DATA_VERIFIED_PROVIDER
 
 
 def _public_hospital(doc: dict) -> dict:
@@ -230,7 +236,7 @@ def add_department(hospital_id: str):
     head_doctor = text_value(data, "head_doctor", 150, label="Head doctor")
     dept = firebase_gw.store.add_doc(
         "departments",
-        {"hospital_id": hospital_id, "name": name, "head_doctor": head_doctor, "data_classification": DATA_VERIFIED_PROVIDER},
+        {"hospital_id": hospital_id, "name": name, "head_doctor": head_doctor, "data_classification": _entry_label(h)},
         doc_id=f"dept-{uuid.uuid4().hex[:8]}",
     )
     return jsonify({"department": dept}), 201
@@ -248,7 +254,10 @@ def add_treatment(hospital_id: str):
         key: number_value(data, key, 0, 100_000_000, label=label) if data.get(key) not in (None, "") else 0.0
         for key, label in (("estimated_min_cost", "Lowest cost"), ("estimated_max_cost", "Highest cost"))
     }
+    if costs["estimated_max_cost"] and costs["estimated_min_cost"] > costs["estimated_max_cost"]:
+        raise InvalidInput("The lowest cost cannot be higher than the highest cost")
     exclusions = text_value(data, "exclusions", 1000, label="Exclusions") or "Complications, extra ICU days, implants"
+    label = _entry_label(h)
     offered = list(h.get("treatments_offered") or [])
     if name not in offered:
         offered.append(name)
@@ -262,8 +271,8 @@ def add_treatment(hospital_id: str):
             **costs,
             "exclusions": exclusions,
             "source": "Hospital Admin Entered",
-            "verification_status": "verified",
-            "data_classification": DATA_VERIFIED_PROVIDER,
+            "verification_status": SIMULATED_STATUS if label == DATA_SIMULATED else "verified",
+            "data_classification": label,
         },
         doc_id=f"trt-{uuid.uuid4().hex[:8]}",
     )
@@ -277,16 +286,12 @@ def update_hospital_availability(hospital_id: str):
     if not h or (h.get("admin_user_id") != g.current_user["id"] and g.current_user["role"] != ROLE_SUPER_ADMIN):
         return jsonify({"error": "Not authorized for this hospital"}), 403
     data = request.get_json(silent=True) or {}
-    updated = firebase_gw.store.set_doc(
-        "hospitals",
-        hospital_id,
-        {
-            "emergency_services": bool(data.get("emergency_services", h.get("emergency_services", True))),
-            "live_bed_capacity": data.get("live_bed_capacity"),
-            "data_classification": DATA_VERIFIED_PROVIDER,
-        },
-        merge=True,
-    )
+    changes = {"data_classification": _entry_label(h)}
+    if "emergency_services" in data:
+        changes["emergency_services"] = bool_value(data, "emergency_services", label="Emergency services")
+    if "live_bed_capacity" in data:
+        changes["live_bed_capacity"] = text_value(data, "live_bed_capacity", 200, label="Free beds")
+    updated = firebase_gw.store.set_doc("hospitals", hospital_id, changes, merge=True)
     log_audit(actor_user_id=g.current_user["id"], actor_role=g.current_user["role"], action="HOSPITAL_AVAILABILITY_UPDATED", resource_type="hospitals", resource_id=hospital_id)
     return jsonify({"hospital": updated}), 200
 

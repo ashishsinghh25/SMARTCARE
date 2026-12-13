@@ -6,7 +6,7 @@ import { AccountProfilePanel } from "../components/AccountProfilePanel";
 import { AmbulanceBookingPanel } from "../components/AmbulanceBookingPanel";
 import { BloodDonors } from "../components/BloodDonors";
 import { DashboardShell } from "../components/DashboardShell";
-import { Card, LoadProblems, NotificationsPanel } from "../components/PartnerUI";
+import { Card, LoadProblems, NotificationsPanel, Segments } from "../components/PartnerUI";
 import { ActionMessage } from "../components/StatusViews";
 import { ThemeChooser } from "../components/ThemeToggle";
 import { VideoVisits } from "../components/VideoVisits";
@@ -15,6 +15,7 @@ import { useUserLocation } from "../hooks/useUserLocation";
 import { apiFetch, getSocketUrl, getToken } from "../services/api";
 import { ConnectedServices } from "../components/ConnectedServices";
 import { Assistant } from "./patient/Assistant";
+import { FleetDemo } from "./patient/FleetDemo";
 import { HealthRecords } from "./patient/HealthRecords";
 import { Benefits, MedicinesFamily } from "./patient/PatientCare";
 import { DoctorSearch, MyAppointments } from "./patient/PatientDoctors";
@@ -38,7 +39,7 @@ const PAGES = {
   appointments: ["Appointments", "Your visits: upcoming, past and cancelled."],
   online: ["Online visits", "Waiting room and video call with your doctor."],
   sos: ["Emergency services", "Emergency numbers, your medical ID and the SOS demonstration."],
-  ambulance: ["Ambulance tracking", "Book an ambulance and follow it on the map."],
+  ambulance: ["Ambulance tracking", "Book an ambulance and follow it on the map, or watch the demo fleet."],
   blood: ["Blood donors", "Find donors, ask for blood, or become a donor."],
   vault: ["Health records", "Reports, scans and prescriptions in one encrypted place."],
   labs: ["Lab tests", "Book a test and get the report in your health records."],
@@ -273,7 +274,20 @@ export function PatientDashboard() {
             go={go}
           />
         )}
-        {tab === "ambulance" && <AmbulanceBookingPanel />}
+        {tab === "ambulance" && (
+          <>
+            <Segments
+              label="Section"
+              value={query === "demo" ? "demo" : "book"}
+              onChange={(id) => go("ambulance", id === "demo" ? "demo" : "")}
+              items={[
+                ["book", "Book an ambulance"],
+                ["demo", "Live fleet demonstration"],
+              ]}
+            />
+            {query === "demo" ? <FleetDemo /> : <AmbulanceBookingPanel />}
+          </>
+        )}
         {tab === "blood" && <BloodDonors />}
         {tab === "vault" && <HealthRecords records={data.records} loaded={loaded} reload={reload} go={go} />}
         {tab === "labs" && <PatientLabTests />}

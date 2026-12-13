@@ -15,7 +15,7 @@ Healthcare journeys are fragmented across hospital directories, disconnected doc
 Built in ten stages (audit, foundation, security, dashboards, hospitals, ambulance, labs and pharmacy, records and AI, remaining features, testing and deployment) with strict separation between `LIVE INTEGRATION`, `VERIFIED PROVIDER DATA`, `USER-ENTERED DATA`, `SIMULATED DEMONSTRATION DATA` (visibly tagged `DEMO / SIMULATED`, `TEST MODE`, `DEMONSTRATION OFFER`), and `UNAVAILABLE / NOT CONNECTED`.
 
 ## 5. Testing & Results
-294 automated backend tests (`pytest`) verify registration guards, double-booking prevention, Razorpay signature checks, encrypted vault access revocation, AI emergency red-flag escalation, ABHA consent workflows, and SOS ambulance dispatch.
+372 automated backend tests (`pytest`) verify registration guards, double-booking prevention, Razorpay signature checks, encrypted vault access revocation, AI emergency red-flag escalation, ABHA consent workflows, SOS ambulance dispatch, and the live demonstration with 15 simulated ambulances on real roads. Complete user journeys were also tested in a real browser on phone, tablet and laptop sizes. The results are in `SMARTCARE_FINAL_REPORT.md`.
 
 ## 6. Limitations & Future Scope
 - **Limitations**: External paid APIs (ABDM, Google Gemini, live Razorpay, e-mail and SMS) are not connected; the app shows DEMO or NOT_CONFIGURED for them. Video calls need a relay server on some networks. The app is a prototype, not certified healthcare software and not an emergency service.

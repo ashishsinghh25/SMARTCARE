@@ -34,6 +34,7 @@ from app.services.facility_directory import (
     public_fields,
 )
 from app.services.nationwide_import_service import na_or
+from app.services.partner_service import web_link
 from app.utils.validation import bounded_int
 
 nationwide_bp = Blueprint("nationwide", __name__, url_prefix="/api")
@@ -131,7 +132,7 @@ def serialize_nationwide_hospital(
         "distance_km": dist_km,
         "phone": na_or(h.phone),
         "email": na_or(h.email),
-        "website": na_or(h.website),
+        "website": na_or(web_link(h.website)),
         "registered_specialties": h.registered_specialties or [],
         "specialties": all_specialties(h),
         "diagnostic_services": h.diagnostic_services or [],

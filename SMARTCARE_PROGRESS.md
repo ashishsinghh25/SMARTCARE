@@ -2,40 +2,40 @@
 
 This file is the hand-over point if work is interrupted. Read it first, then continue from **Exact next action**.
 
-_Last updated: 2026-12-13 (Stage 10: code on GitHub, Neon linked; next is Render)_
+_Last updated: 2026-12-13, 16:10 (last test round finished; website goes online with the next upload)_
 
 ## Resume point (read this first)
-**Completed:** Stages 1–7: audit, foundation, auth & security, dashboards, hospitals & doctors, ambulance & GPS
-tracking, diagnostics & pharmacy. Each has a report: `SMARTCARE_STAGE{2,3,4,5,6,7}_REPORT.md`.
+**Completed:** Stages 1–9, each with a report `SMARTCARE_STAGE{2..9}_REPORT.md`; real healthcare directory
+(`SMARTCARE_REAL_DIRECTORY_REPORT.md`); UI redesign (`SMARTCARE_UI_REDESIGN_REPORT.md`); Stage 10 preparation
+(`SMARTCARE_STAGE10_REPORT.md`); live fleet demonstration with 15 simulated ambulances; complete test round.
+Results of the test round: `SMARTCARE_FINAL_REPORT.md`.
 
-**Also completed (extra request, 2026-12-12):** real healthcare directory, 218 places and 16 ambulance services within
-10 km of Sapthagiri College, imported into the live database. Report: `SMARTCARE_REAL_DIRECTORY_REPORT.md`; brief:
-`docs/real_healthcare_directory_brief.md`.
+**The owner's full brief** (sections 1-31) is saved in `docs/master_brief.md`.
 
-**Also completed:** UI/UX redesign (`SMARTCARE_UI_REDESIGN_REPORT.md`), Stage 8 records & AI (`SMARTCARE_STAGE8_REPORT.md`) and
-Stage 9 remaining features (`SMARTCARE_STAGE9_REPORT.md`).
+**Online:**
+- GitHub: private repository `ashishsinghh25/SMARTCARE`, branch `main`
+- Neon: project `cool-butterfly-19505131`, branch `production`
+- Render: `https://smartcare-api-8yo3.onrender.com`, updates itself after every push to `main`
+- Vercel: team `smartcare5`, project `smartcare`, connected to GitHub, updates itself after every push to `main`
 
-**The owner's full brief** (sections 1-31) is saved in `docs/master_brief.md`. Check every stage against it.
+**Live fleet demonstration:** `services/demo_fleet_service.py`, `routes/demo_fleet_routes.py`, road data in
+`backend/data/demo_fleet/` (made by `scripts/build_demo_fleet_routes.py`), `components/DemoFleetMap.jsx`,
+`dashboards/patient/FleetDemo.jsx`, `dashboards/DemoFleetPanel.jsx`. Positions are calculated from the clock when somebody
+asks. Own collections `demo_fleet` and `demo_fleet_bookings`, never mixed with real vehicles.
 
-**Now:** Stage 10 is prepared and tested on this computer (`SMARTCARE_STAGE10_REPORT.md`). **SMARTCARE is not online yet.**
-The code is on GitHub (private). Neon, Render and Vercel need the owner's accounts. Steps: `docs/deployment_guide.md`.
+**Slides:** `presentation/` (not on GitHub: names and SRNs of the team), rebuilt with `.tools/ppt/build.js`.
 
-**Pending:**
-- Stage 10, last part: accounts, upload, deployment, check of the public website, `SMARTCARE_FINAL_REPORT.md`
-
-**Files modified in the last stage:** listed at the end of `SMARTCARE_STAGE10_REPORT.md`.
-
-**Errors / unresolved:** no failing tests. Open issues are in "Known issues (open)" below. One needs the owner's
-decision: the Android app pre-fills an old demo e-mail, and Android must not be changed without approval.
-
-**Tests completed:** 294 of 294 backend tests pass (2026-12-13, Stage 10); online-like run (production mode, two addresses, Vercel rules): 47/47, 38/38, 38/38, 56/56, 13/13, 33/33. 269 backend tests after Stage 9; Stage 9 in real browsers: video call 38/38, other pages 57/57, hospital request 13/13, phone and dark 33/33; older scenarios again 47/47 and 38/38; start on a DB copy 28/28 with 0 of 12 accounts changed. After Stage 8: 229 tests; Stage 8 browser scenario 38/38, phone 13/13, dark 19/19; start on a DB copy 11/11 with 0 of 12 accounts changed. Earlier: 180 after the redesign; 47/47 checks of a full working day in a real browser (sign-up to finished ambulance trip); 176 after the directory; 154 after Stage 7; DB-copy start 17/17; 32/32 screen checks in a hidden Edge browser. After Stage 6: 133 backend tests pass (2026-12-11 22:05); Stage 6 start on a DB COPY OK (14/14, migrations 0003→0005, 0 non-demo accounts changed); earlier: 124 after Stage 5; frontend build OK; Stage 5 start on a DB COPY OK (14/14 checks, 0 non-demo accounts changed); scale test 1,000 hospitals x 50 staff OK.
+**Needs the owner:**
+- Render, Environment: `CORS_ORIGINS` = address of the website; save a copy of `VAULT_ENCRYPTION_KEY`
+- private super admin online (`scripts/create_super_admin.py`)
+- decision about the Android app: it pre-fills an old demo e-mail (Android must not be changed without approval)
 
 **Live DB:** at migration 0006 since the directory import (2026-12-12 17:07); 224 hospitals rows = 218 real + 6 demo; all 11 accounts unchanged. The next start of the app adds the 11 demo catalogue records of Stage 7.
 
 **Tests remaining:**
 - Real Gemini, Tesseract and S3 storage (tested only with stand-ins so far).
 - The web app has no automated UI tests in the project (the browser checks were run from outside the project).
-- A real PostgreSQL (Neon), Gunicorn, Render and Vercel: possible only with the owner's accounts.
+- A video call between two different networks, and real payments.
 
 **Exact next step:** see "Exact next action" at the end of this file.
 
@@ -68,9 +68,7 @@ decision: the Android app pre-fills an old demo e-mail, and Android must not be 
 | 2026-12-11 20:52 (before Stage 5) | `D:\SMARTCARE_BACKUPS\SMARTCARE_full_backup_2026-12-11_2052_before_stage5.zip` (24.5 MB) | 7,978 entries = files on disk; zip test OK. The owner's server was running, so the DB was copied with SQLite's online backup (integrity "ok", 10 users). Script: `backup_project.py` in the session scratchpad |
 
 The code is in the PRIVATE repository `https://github.com/ashishsinghh25/SMARTCARE`, branch `main` (uploaded 2026-12-13).
-The Git program is NOT installed now: the owner does not want it in `D:\Sapthhack` (uninstalled) or on C, only inside
-`D:\DTI PROJECT` (`D:\DTI PROJECT\Git`, ignored by `.gitignore`). That installation was cancelled at the Windows permission window.
-Not uploaded yet: the last small changes to `.gitignore`, this file and `docs/version_control_setup.md`. Commits use GitHub's anonymous noreply address. Never upload databases, `.env` or `storage/`.
+Git is installed inside the project: `D:\DTI PROJECT\Git\cmd\git.exe` (ignored by `.gitignore`). Commits use GitHub's anonymous noreply address. Never upload databases, `.env` or `storage/`.
 
 ## Stage status
 | Stage | Status |
@@ -86,7 +84,7 @@ Not uploaded yet: the last small changes to `.gitignore`, this file and `docs/ve
 | UI/UX redesign (extra request) | **Done** (report: `SMARTCARE_UI_REDESIGN_REPORT.md`) |
 | 8 Records & AI | **Done** (report: `SMARTCARE_STAGE8_REPORT.md`) |
 | 9 Remaining features | **Done** (report: `SMARTCARE_STAGE9_REPORT.md`) |
-| 10 Testing & deployment | Preparation **done** (report: `SMARTCARE_STAGE10_REPORT.md`); deployment waits for the owner |
+| 10 Testing & deployment | Tests **done**; server and database online; website: see `SMARTCARE_FINAL_REPORT.md` |
 
 ## Stage 2 checklist
 - [x] Full dated ZIP backup (verified)
@@ -139,7 +137,6 @@ Not uploaded yet: the last small changes to `.gitignore`, this file and `docs/ve
 - Local DB only: the old `user-admin-1` super admin still has the public demo password locally (its e-mail was moved
   to `legacy.demo.superadmin@example.org`); production refuses to start a super admin with the public password.
 - Online, file uploads answer 503 STORAGE_NOT_CONFIGURED until S3-compatible storage is set up (Render's disk is temporary).
-- A real PostgreSQL has not been tried. Do it on Neon before the address is shared.
 - Root folder `D:\DTI PROJECT\storage\` is an older copy of the data (not used by the app any more); left untouched.
 
 ## Requirements added by the owner during Stage 2 (do in the stage noted)
@@ -343,8 +340,7 @@ Requirements: `docs/master_brief.md` sections 16-21. No new database migration: 
 ## Stage 10 plan (preparation done, deployment open)
 Requirements: `docs/master_brief.md` sections 24, 25, 27, 28.
 - [x] PostgreSQL rules without PostgreSQL: all tests passed on SQLite made as strict (text lengths, number types, foreign keys)
-      and with rows in reversed order; the migrations generate valid PostgreSQL commands (40 tables). **A real PostgreSQL was
-      NOT tried yet**: do it on the owner's Neon database before the website goes public.
+      and with rows in reversed order; the migrations generate valid PostgreSQL commands (40 tables)
 - [x] Visitor address behind Render's proxy (`CLIENT_IP_HEADER`), `/api/health/live`, `/api/health/ready`, connection settings
 - [x] Sign-in limits count only wrong passwords; demo accounts cannot be locked by others; `REGISTRATIONS_PER_HOUR`
 - [x] The local JSON store is never copied into an online database by itself
@@ -367,10 +363,11 @@ Requirements: `docs/master_brief.md` sections 24, 25, 27, 28.
     `production` is still empty: Render fills it at its first start.
   - Auth and Realtime were switched on when the project was created; SMARTCARE does not use them. Neon AI Gateway needs a payment
     card. Neon Auth and Functions would be a second login and a second server, so they are not connected (owner decides).
-- [ ] OWNER: accounts on Render and Vercel
-- [ ] PostgreSQL check on the Neon branch `test`: all backend tests and all browser scenarios (running)
-- [ ] Deployment, check of the public website, `SMARTCARE_FINAL_REPORT.md` with the public address
+- [x] OWNER: accounts on Render and Vercel
+- [x] PostgreSQL check on the Neon branch `test`
+- [x] Ambulance demonstration, complete test round
+- [ ] Check of the public website, `SMARTCARE_FINAL_REPORT.md` with the public address
 
 ## Exact next action
-Finish the PostgreSQL check on the Neon branch `test`. Then the owner does step 3 (Render) and step 4 (Vercel) of
-`docs/deployment_guide.md`, and we check the public website together.
+Check the public website (step 7 of `docs/deployment_guide.md`) after `CORS_ORIGINS` is set in Render, then write the public
+address into `SMARTCARE_FINAL_REPORT.md`.

@@ -225,7 +225,7 @@ def _gps() -> dict[str, Any]:
         )
     if fresh:
         return _item("gps", "Ambulance GPS", LIVE, f"{fresh} {'driver is' if fresh == 1 else 'drivers are'} sharing a real position from a phone right now.")
-    return _item("gps", "Ambulance GPS", DEMO, "No driver is sharing a real position right now. The SOS demonstration shows simulated positions, marked DEMO GPS.")
+    return _item("gps", "Ambulance GPS", DEMO, "No driver is sharing a real position right now. The SOS and fleet demonstrations show simulated positions, marked DEMO GPS.")
 
 
 def _payments() -> dict[str, Any]:

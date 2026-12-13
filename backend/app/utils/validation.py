@@ -11,10 +11,13 @@ BLOOD_GROUPS = ("A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-")
 # Fields that hold text in every request that uses them. The routes clean them with .strip() or compare
 # them with a list of words, so a number or a nested value must be refused before it gets there.
 JSON_TEXT_FIELDS = frozenset(
-    """action address ambulance_id city decision department district doctor_id email emergency_type file_format
-    full_name identifier invite_code mode name nationwide_status organization_name outcome password payment_id
-    phone pickup_address pincode preferred_language query raw_content reason role staff_subrole state status
-    theme_preference travel_mode treatment_name vehicle_number verification_aspect""".split()
+    """abha_id action address ambulance_id ambulance_type booking_id city claim_code contact_phone decision department
+    destination_hospital_id district doctor_id driver_id email emergency_type file_format full_name gps_source
+    grantee_user_id hfr_facility_id hospital_id identifier invite_code language license_number message mode name
+    nationwide_status note notes organization_name outcome password payment_id phone pickup_address pincode
+    preferred_language provider_id provider_type purpose query raw_content reason record_id registration_number
+    report_text reviewer_notes role service_provider_name staff_subrole state station_area status text
+    theme_preference transcript travel_mode treatment_name trip_id type user_id vehicle_number verification_aspect""".split()
 )
 
 
