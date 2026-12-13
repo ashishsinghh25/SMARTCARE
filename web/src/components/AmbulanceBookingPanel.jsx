@@ -188,7 +188,7 @@ export function AmbulanceBookingPanel() {
       .then(([toPickup, toHospital]) => {
         if (!active) return;
         const genuineRoutes = [toPickup.route, toHospital.route].every(
-          (item) => item && ["osrm", "openrouteservice"].includes(item.provider)
+          (item) => item && ["osrm", "openrouteservice", "local_roads"].includes(item.provider)
         );
         if (!genuineRoutes) {
           setRoutes({ toPickup: [], toHospital: [] });

@@ -211,7 +211,7 @@ def _maps() -> list[dict[str, Any]]:
     if not router or (settings.OSM_ROUTING_PROVIDER == "openrouteservice" and not settings.ORS_API_KEY):
         routing = _item("routing", "Road routes", NOT_CONFIGURED, "No road router is set up. Distances are straight-line estimates and are marked as approximate.")
     else:
-        routing = _by_last_call("routing", "Road routes", f"Routes and travel times come from {router}. They do not include traffic.", "Until it works again, distances are estimates and are marked as approximate.")
+        routing = _by_last_call("routing", "Road routes", f"Routes and travel times come from {router}. They do not include traffic.", "Around Sapthagiri NPS University, SMARTCARE still works out routes itself on stored OpenStreetMap roads. Elsewhere, distances are estimates and are marked as approximate.")
     return [
         _by_last_call("maps", "Maps and address search", "OpenStreetMap finds addresses and draws the map.", "Places from SMARTCARE's own list still work."),
         _by_last_call("map_search", "Live place search", "More places can be searched live in OpenStreetMap.", "SMARTCARE's own list of places still works."),

@@ -9,8 +9,9 @@ somebody looks: a vehicle is "n metres along its road since second x". So the si
 while nobody watches, it survives a restart, and it goes on at the right place afterwards.
 
 Patrols follow stored real roads (data/demo_fleet): two ambulances start in each of ten named areas. The way
-to the pickup, to the hospital and back is asked from the road router once per booking; without an answer it
-is a straight line, marked approximate. On every road a vehicle has a time table (class Road): it brakes for
+to the pickup, to the hospital and back is worked out once per booking on the stored roads of the area
+(local_roads), so the demonstration needs no service on the internet. Outside of them a road router is asked;
+without an answer it is a straight line, marked approximate. On every road a vehicle has a time table (class Road): it brakes for
 bends, pulls away again and is faster on straight roads, so speed and arrival time change while it drives.
 """
 from __future__ import annotations
@@ -28,6 +29,7 @@ from typing import Any, Callable, Optional
 
 from app.config.settings import settings
 from app.db.demo_identity import demo_phone
+from app.services import local_roads
 from app.services.firebase_service import firebase_gw
 from app.services.osm_service import haversine_km, osm_service
 
@@ -419,6 +421,10 @@ def _straight(start, end) -> dict[str, Any]:
 
 
 def _ask_router(start, end) -> dict[str, Any]:
+    stored = local_roads.route(start, end)
+    if stored and len(stored["points"]) > 1:
+        points = [[round(lat, 5), round(lng, 5)] for lat, lng in stored["points"]]
+        return {"points": points, "seconds": max(20.0, stored["seconds"]), "km": round(stored["metres"] / 1000, 2), "provider": "local_roads", "approximate": False}
     route = osm_service.compute_route(origin_lat=start[0], origin_lng=start[1], dest_lat=end[0], dest_lng=end[1])
     if route["is_approximate"] or len(route["waypoints"]) < 2:
         return _straight(start, end)
@@ -432,8 +438,8 @@ def _ask_router(start, end) -> dict[str, Any]:
 
 
 def _minutes_to(places: list[tuple[float, float]], point: tuple[float, float]) -> list[dict[str, Any]]:
-    """Road distance and driving time from every place to one point. The router answers for all at once."""
-    table, rows = osm_service.travel_table(places, point), []
+    """Road distance and driving time from every place to one point, worked out for all at once."""
+    table, rows = local_roads.times(places, point) or osm_service.travel_table(places, point), []
     for i, place in enumerate(places):
         found = table[i] if table else None
         leg = {"km": found["metres"] / 1000, "seconds": found["seconds"]} if found else _straight(place, point)

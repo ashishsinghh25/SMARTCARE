@@ -139,6 +139,8 @@ class Settings:
     OSRM_BASE_URL: str = os.getenv("OSRM_BASE_URL", "https://router.project-osrm.org")
     # Asked when the first router does not answer. {vehicle} becomes car, bike or foot.
     OSRM_FALLBACK_URLS: list[str] = [u.strip() for u in os.getenv("OSRM_FALLBACK_URLS", "https://routing.openstreetmap.de/routed-{vehicle}").split(",") if u.strip()]
+    # Routes from the stored roads around the university (app/services/local_roads.py).
+    LOCAL_ROADS_ENABLED: bool = os.getenv("LOCAL_ROADS_ENABLED", "true").lower() == "true"
     ORS_API_KEY: str = os.getenv("ORS_API_KEY", "")
     OSM_USER_AGENT: str = os.getenv("OSM_USER_AGENT", "SMARTCARE-Healthcare-Platform/1.0")
 

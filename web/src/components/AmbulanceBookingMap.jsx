@@ -44,7 +44,7 @@ export function AmbulanceBookingMap({
       .then(([toPickup, toHospital]) => {
         if (!active) return;
         const roadRoutes = [toPickup.route, toHospital.route].every(
-          (route) => route && ["osrm", "openrouteservice"].includes(route.provider)
+          (route) => route && ["osrm", "openrouteservice", "local_roads"].includes(route.provider)
         );
         if (!roadRoutes) {
           setRoutes({ toPickup: [], toHospital: [] });

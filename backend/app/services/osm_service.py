@@ -11,7 +11,9 @@ from sqlalchemy import or_
 from app.config.settings import settings
 from app.db.models import Hospital, RouteInformation
 from app.db.session import get_db_session
-from app.services import integration_health
+from app.services import integration_health, local_roads
+
+ROUTERS_REST_SECONDS = 600  # how long silent road routers are left alone
 
 INDIA_CITY_CENTROIDS: dict[str, tuple[float, float, str]] = {
     "bengaluru": (12.9716, 77.5946, "Bengaluru, Karnataka"),
@@ -81,6 +83,7 @@ class OpenStreetMapService:
         self._lock = threading.Lock()
         self._cache: dict[str, tuple[float, Any]] = {}
         self._good_router = ""  # the road router that answered last
+        self._routers_rest_until = 0.0
         self._last_nominatim_call = 0.0
         self._usage = {
             "overpass_calls": 0,
@@ -390,6 +393,8 @@ class OpenStreetMapService:
 
     def ask_osrm(self, question: str, profile: str = "driving", params: Optional[dict[str, str]] = None, timeout: float = 5) -> dict[str, Any]:
         """One question to a road router. The routers are asked in turn until one answers; that one is asked first next time."""
+        if time.monotonic() < self._routers_rest_until:
+            raise requests.ConnectionError("the road routers did not answer a moment ago")
         routers = [settings.OSRM_BASE_URL, *settings.OSRM_FALLBACK_URLS]
         routers.sort(key=lambda url: url != self._good_router)
         problem: Exception = ValueError("no road router is set up")
@@ -409,14 +414,19 @@ class OpenStreetMapService:
                 continue
             self._good_router = url
             return answer
+        if isinstance(problem, (requests.ConnectionError, requests.Timeout)):
+            # Nobody waits for silent servers again and again.
+            self._routers_rest_until = time.monotonic() + ROUTERS_REST_SECONDS
         raise problem
 
     def travel_table(self, origins: list[tuple[float, float]], destination: tuple[float, float]) -> Optional[list[Optional[dict[str, float]]]]:
         """Driving time and road distance from many places to one, with a single question to the router.
 
-        None when there is no road router or it does not answer; None inside the list for a place without a road."""
-        if not origins or not settings.OSM_ENABLE_EXTERNAL_APIS or settings.OSM_ROUTING_PROVIDER != "osrm":
+        Without an answer the stored roads are used. None outside of them; None inside the list for a place without a road."""
+        if not origins:
             return None
+        if not settings.OSM_ENABLE_EXTERNAL_APIS or settings.OSM_ROUTING_PROVIDER != "osrm":
+            return local_roads.times(origins, destination)
         points = ";".join(f"{lng:.5f},{lat:.5f}" for lat, lng in [*origins, destination])
         try:
             with self._lock:
@@ -430,7 +440,7 @@ class OpenStreetMapService:
                 self._usage["fallback_count"] += 1
                 self._usage["last_error"] = f"OSRM error: {type(exc).__name__}"
             integration_health.record("routing", False, f"The last route failed: {integration_health.reason(exc)}")
-            return None
+            return local_roads.times(origins, destination)
 
     def compute_route(
         self,
@@ -529,6 +539,13 @@ class OpenStreetMapService:
                     self._usage["fallback_count"] += 1
                     self._usage["last_error"] = f"ORS error: {type(exc).__name__}"
                 integration_health.record("routing", False, f"The last route failed: {integration_health.reason(exc)}")
+
+        if provider == "straight_line_estimate" and mode in {"DRIVE", "TWO_WHEELER"}:
+            stored = local_roads.route((origin_lat, origin_lng), (dest_lat, dest_lng))
+            if stored:
+                provider = "local_roads"
+                distance_meters, duration_seconds = int(round(stored["metres"])), max(1, int(round(stored["seconds"])))
+                primary_waypoints = [{"lat": lat, "lng": lng} for lat, lng in stored["points"]]
 
         with get_db_session() as db:
             db.add(

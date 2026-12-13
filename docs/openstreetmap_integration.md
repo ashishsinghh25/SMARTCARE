@@ -23,4 +23,6 @@ OSM_USER_AGENT=SMARTCARE-YourTeamName/1.0 (contact@yourdomain.edu)
 ```
 Road routes ask `OSRM_BASE_URL` first. If it does not answer, they ask the routers in `OSRM_FALLBACK_URLS` (default: the router of FOSSGIS, the German OpenStreetMap association). The one that answered last is asked first next time.
 
+The free routers do not answer the online server on Render. So the roads within 11 km of Sapthagiri NPS University are part of the project (`backend/data/roads/`, made by `scripts/build_local_roads.py` from OpenStreetMap, ODbL). `app/services/local_roads.py` finds the fastest way on them without any service. The demo ambulances use them first; everything else uses them when no router answers. Traffic and forbidden turns are not known. Outside this area, a straight line is shown and marked APPROXIMATE.
+
 Note: Respect OpenStreetMap Tile Usage Policy, Nominatim's 1 req/sec limit, and OSRM demo server fair-use limits (host your own OSRM/Nominatim/Overpass container for production traffic).

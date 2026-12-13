@@ -35,7 +35,8 @@ MAX_FIX_AGE_SECONDS = 600
 ACTIVE_BOOKING_STATUSES = {"accepted", "on_the_way", "arrived", "patient_picked_up", "reached_hospital"}
 ENDED_BOOKING_STATUSES = {"completed", "cancelled", "rejected"}
 GPS_STATUSES = {"sharing", "permission_denied", "unavailable", "stopped"}
-REAL_ROUTE_PROVIDERS = {"osrm", "openrouteservice"}
+# Roads, not a straight line. The last one: the stored roads around the university.
+REAL_ROUTE_PROVIDERS = {"osrm": "Road route from OSRM", "openrouteservice": "Road route from OPENROUTESERVICE", "local_roads": "Road route on OpenStreetMap roads"}
 
 STATE_LABELS = {
     "WAITING_FOR_DRIVER": "Waiting for a verified driver to accept",
@@ -187,7 +188,7 @@ def road_route(origin: tuple[float, float], dest: tuple[float, float], *, cache_
                 return result
 
     result = None
-    if settings.OSM_ENABLE_EXTERNAL_APIS and settings.OSM_ROUTING_PROVIDER in REAL_ROUTE_PROVIDERS:
+    if settings.LOCAL_ROADS_ENABLED or (settings.OSM_ENABLE_EXTERNAL_APIS and settings.OSM_ROUTING_PROVIDER in REAL_ROUTE_PROVIDERS):
         try:
             from app.services.osm_service import osm_service
 
@@ -200,7 +201,7 @@ def road_route(origin: tuple[float, float], dest: tuple[float, float], *, cache_
             result = {
                 "source": route["provider"],
                 "is_approximate": False,
-                "label": f"Road route from {route['provider'].upper()}",
+                "label": REAL_ROUTE_PROVIDERS[route["provider"]],
                 "distance_km": route.get("distance_km"),
                 "eta_minutes": route.get("eta_minutes"),
                 "waypoints": route["waypoints"],

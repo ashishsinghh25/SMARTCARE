@@ -13,6 +13,7 @@ os.environ["LOCAL_STORE_PATH"] = os.path.join(_TEST_DIR, "legacy_store_not_used.
 os.environ["LEGACY_JSON_AUTO_IMPORT"] = "false"
 os.environ["DOCUMENT_STORE_BACKEND"] = "sql"
 os.environ.setdefault("OSM_ENABLE_EXTERNAL_APIS", "false")
+os.environ["LOCAL_ROADS_ENABLED"] = "false"  # test_local_roads.py switches the stored roads on
 # The suite logs in many times from one address; rate-limit tests switch limits on explicitly.
 os.environ["RATE_LIMIT_ENABLED"] = "false"
 os.environ["OTP_DEMO_MODE"] = "true"
