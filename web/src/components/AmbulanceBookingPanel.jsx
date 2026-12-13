@@ -337,7 +337,7 @@ export function AmbulanceBookingPanel() {
         <section className="space-y-5 self-start rounded-2xl border border-sc-border bg-sc-surface p-5 shadow-clinical xl:col-span-5">
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-lg font-bold">Book an ambulance</h2>
-            <button type="button" onClick={() => loadOptions(pickup)} className="inline-flex items-center gap-1.5 rounded-xl border border-sc-border px-3 py-2 text-xs font-semibold hover:bg-sc-elevated">
+            <button type="button" onClick={() => loadOptions(pickup)} className="inline-flex items-center gap-1.5 rounded-full border border-sc-border px-3 py-2 text-xs font-semibold hover:bg-sc-elevated">
               <RefreshCw className="h-3.5 w-3.5" /> Refresh
             </button>
           </div>
@@ -359,7 +359,7 @@ export function AmbulanceBookingPanel() {
             </label>
             <div className="flex gap-2">
               <input id="booking-pickup-address" value={addressSearch} onChange={(event) => setAddressSearch(event.target.value)} placeholder="Address, area, city or PIN" className={`min-w-0 flex-1 ${inputClass}`} />
-              <button type="button" onClick={geocodeAddress} disabled={busy} className="rounded-xl bg-sc-primary px-4 text-sm font-semibold text-white disabled:opacity-50">
+              <button type="button" onClick={geocodeAddress} disabled={busy} className="rounded-full bg-sc-primary px-4 text-sm font-semibold text-white disabled:opacity-50">
                 Find
               </button>
             </div>
@@ -394,7 +394,7 @@ export function AmbulanceBookingPanel() {
             </div>
           )}
 
-          <button type="button" onClick={confirmBooking} disabled={busy || !hospitals.length} className="flex w-full items-center justify-center gap-2 rounded-xl bg-sc-danger py-3 text-sm font-semibold text-white disabled:opacity-50">
+          <button type="button" onClick={confirmBooking} disabled={busy || !hospitals.length} className="flex w-full items-center justify-center gap-2 rounded-full bg-sc-danger py-3 text-sm font-semibold text-white disabled:opacity-50">
             <Ambulance className="h-4 w-4" /> {busy ? "Sending..." : "Send booking request"}
           </button>
 
@@ -441,7 +441,7 @@ export function AmbulanceBookingPanel() {
                   {selectedBooking.status === "requested" && <p className="mt-2 text-sm font-semibold text-sc-warning">No ambulance is on the way yet.</p>}
                 </div>
                 {selectedBooking.driver_id && (
-                  <button type="button" onClick={() => setTrackingOpenId((current) => (current === selectedBooking.id ? null : selectedBooking.id))} className="inline-flex items-center gap-1.5 rounded-xl bg-sc-primary px-4 py-2.5 text-sm font-semibold text-white">
+                  <button type="button" onClick={() => setTrackingOpenId((current) => (current === selectedBooking.id ? null : selectedBooking.id))} className="inline-flex items-center gap-1.5 rounded-full bg-sc-primary px-4 py-2.5 text-sm font-semibold text-white">
                     <Crosshair className="h-4 w-4" /> {trackingOpenId === selectedBooking.id ? "Hide live tracking" : "Live tracking"}
                   </button>
                 )}
@@ -459,7 +459,7 @@ export function AmbulanceBookingPanel() {
               {ACTIVE_STATUSES.has(selectedBooking.status) && (
                 <div className="flex flex-wrap gap-2 border-t border-sc-border pt-4">
                   <input value={cancelReason} onChange={(event) => setCancelReason(event.target.value)} aria-label="Reason for cancelling" placeholder="Reason for cancelling" className={`min-w-[12rem] flex-1 ${inputClass}`} />
-                  <button type="button" onClick={cancelBooking} disabled={busy} className="rounded-xl border border-red-500/40 px-4 py-2.5 text-sm font-semibold text-sc-danger disabled:opacity-50">
+                  <button type="button" onClick={cancelBooking} disabled={busy} className="rounded-full border border-red-500/40 px-4 py-2.5 text-sm font-semibold text-sc-danger disabled:opacity-50">
                     Cancel booking
                   </button>
                 </div>

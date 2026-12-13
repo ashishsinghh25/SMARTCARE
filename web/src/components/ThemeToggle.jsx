@@ -2,42 +2,28 @@ import React from "react";
 import { Monitor, Moon, Sun } from "lucide-react";
 import { useTheme } from "../context/ThemeContext";
 
-/** Compact button for public pages: light -> dark -> follow the device. */
-export function ThemeToggle({ className = "" }) {
-  const { mode, cycleMode } = useTheme();
-  const Icon = mode === "light" ? Sun : mode === "dark" ? Moon : Monitor;
+/** Sun and moon in one small switch; the theme in use is marked. */
+export function ThemeSwitch({ className = "" }) {
+  const { resolved, setMode } = useTheme();
+  const dark = resolved === "dark";
+  const half = (on) => `flex h-8 w-8 items-center justify-center rounded-full ${on ? "bg-sc-primary/20 text-sc-primary" : "text-sc-muted"}`;
   return (
     <button
       type="button"
-      onClick={cycleMode}
-      title={`Theme: ${mode} (click to switch)`}
-      aria-label={`Theme: ${mode}. Click to switch.`}
-      className={`inline-flex h-10 w-10 items-center justify-center rounded-full border border-sc-border bg-sc-surface text-sc-text hover:bg-sc-elevated ${className}`}
+      role="switch"
+      aria-checked={dark}
+      aria-label="Dark mode"
+      title={dark ? "Switch to the light theme" : "Switch to the dark theme"}
+      onClick={() => setMode(dark ? "light" : "dark")}
+      className={`inline-flex shrink-0 items-center rounded-full border border-sc-border bg-sc-surface p-1 hover:border-sc-primary/60 ${className}`}
     >
-      <Icon className="h-4 w-4" />
+      <span className={half(!dark)}>
+        <Sun className="h-4 w-4" />
+      </span>
+      <span className={half(dark)}>
+        <Moon className="h-4 w-4" />
+      </span>
     </button>
-  );
-}
-
-/** Sun - switch - moon, for the navy side panel. */
-export function ThemeSwitch() {
-  const { resolved, setMode } = useTheme();
-  const dark = resolved === "dark";
-  return (
-    <div className="flex items-center justify-center gap-3 text-slate-400">
-      <Sun className={`h-4 w-4 ${dark ? "" : "text-amber-300"}`} aria-hidden="true" />
-      <button
-        type="button"
-        role="switch"
-        aria-checked={dark}
-        aria-label="Dark mode"
-        onClick={() => setMode(dark ? "light" : "dark")}
-        className={`relative h-6 w-11 rounded-full ${dark ? "bg-sc-primary" : "bg-white/20"}`}
-      >
-        <span className={`absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${dark ? "translate-x-5" : ""}`} />
-      </button>
-      <Moon className={`h-4 w-4 ${dark ? "text-blue-300" : ""}`} aria-hidden="true" />
-    </div>
   );
 }
 

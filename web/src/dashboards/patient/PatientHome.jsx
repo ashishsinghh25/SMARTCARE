@@ -1,8 +1,7 @@
 import React, { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { QRCodeSVG } from "qrcode.react";
-import { Ambulance, ArrowRight, BellRing, Building2, CalendarCheck, CheckCircle2, FileHeart, FileUp, MapPin, Phone, Pill, Sparkles, Stethoscope } from "lucide-react";
-import { HospitalScene } from "../../components/Brand";
+import { Ambulance, ArrowRight, BellRing, Building2, CalendarCheck, CheckCircle2, FileHeart, MapPin, Pill } from "lucide-react";
 import { countByBucket, RangePicker, Sparkline, timeBuckets, TrendChart } from "../../components/Charts";
 import { emergencyLink } from "../../components/EmergencyId";
 import { near } from "../../components/EmergencyDirectory";
@@ -10,8 +9,11 @@ import { HospitalMap } from "../../components/HospitalMap";
 import { timeAgo } from "../../components/NotificationBell";
 import { Card, DemoTag, localDay, MetricTile, StatusPill, words } from "../../components/PartnerUI";
 import { gpsWords } from "../../components/mapTiles";
+import { BetterCare, cardRow, careSuggestions, EmergencyStrip, HospitalCard, outlineButton, PhotoBand, RecordsBanner, SearchBox, SectionHead, ServiceTiles } from "../../components/Sections";
 import { useApiResource } from "../../components/StatusViews";
+import { usePatientLink } from "../../hooks/usePatientLink";
 
+const chip = "inline-flex h-9 items-center gap-2 rounded-full border border-sc-border bg-sc-surface/80 px-4 text-[13px] font-medium hover:border-sc-primary/60 hover:bg-sc-elevated";
 const linkButton = "inline-flex items-center gap-1 text-xs font-semibold text-sc-primary hover:underline";
 
 /** Appointments that are still to come, the next one first. */
@@ -67,7 +69,7 @@ function AmbulanceCard({ booking, trip, fleet, go }) {
         <p className="mt-4 text-xs text-sc-muted">
           {booking.status === "requested" ? "Nothing is dispatched until a verified driver accepts." : `Position: ${gpsWords(booking.gps_label) || "not received yet"}`}
         </p>
-        <button type="button" onClick={() => go("ambulance", "real")} className="mt-3 w-full rounded-xl bg-sc-primary py-2.5 text-xs font-semibold text-white hover:bg-sc-primary-hover">
+        <button type="button" onClick={() => go("ambulance", "real")} className="mt-3 w-full rounded-full bg-sc-primary py-2.5 text-xs font-semibold text-white hover:bg-sc-primary-hover">
           Track this booking
         </button>
       </Card>
@@ -81,7 +83,7 @@ function AmbulanceCard({ booking, trip, fleet, go }) {
           {words(trip.status)}, about {trip.eta_minutes ?? "?"} min ({trip.road_distance_km ?? "?"} km), to {trip.hospital_name}
         </p>
         <p className="mt-3 rounded-xl bg-amber-500/10 p-3 text-xs text-sc-warning">This is the SOS demonstration with a simulated position. No real ambulance is on its way.</p>
-        <button type="button" onClick={() => go("sos")} className="mt-3 w-full rounded-xl bg-sc-primary py-2.5 text-xs font-semibold text-white hover:bg-sc-primary-hover">
+        <button type="button" onClick={() => go("sos")} className="mt-3 w-full rounded-full bg-sc-primary py-2.5 text-xs font-semibold text-white hover:bg-sc-primary-hover">
           Open the demonstration
         </button>
       </Card>
@@ -100,7 +102,7 @@ function AmbulanceCard({ booking, trip, fleet, go }) {
           </p>
         </div>
       </div>
-      <button type="button" onClick={() => go("ambulance")} className="mt-3 w-full rounded-xl border border-sc-border py-2.5 text-xs font-semibold hover:bg-sc-elevated">
+      <button type="button" onClick={() => go("ambulance")} className="mt-3 w-full rounded-full border border-sc-border py-2.5 text-xs font-semibold hover:bg-sc-elevated">
         Book or track an ambulance
       </button>
     </Card>
@@ -115,6 +117,9 @@ export function PatientHome({ user, data, loaded, gps, activeTrip, activeBooking
   });
   const real = gps.coords ? around.data?.hospitals || [] : [];
   const hospitals = real.length > 0 ? real : bookable;
+  const navigate = useNavigate();
+  const patient = usePatientLink();
+  const suggest = (text) => careSuggestions(text, { hospitals, doctors: data.doctors, patient });
   const [range, setRange] = useState("6M");
   const buckets = useMemo(() => timeBuckets(range), [range]);
   const series = useMemo(() => activitySeries(buckets, data), [buckets, data]);
@@ -131,21 +136,39 @@ export function PatientHome({ user, data, loaded, gps, activeTrip, activeBooking
 
   return (
     <div className="space-y-5">
-      <section className="relative isolate overflow-hidden rounded-3xl bg-gradient-to-r from-[#0d1730] via-[#1a2f5c] to-[#4a70ae] text-white">
-        <HospitalScene className="absolute inset-y-0 right-0 -z-10 h-full w-full opacity-30 sm:w-[62%] sm:opacity-100" />
-        <div className="max-w-md px-6 py-7 sm:px-8 sm:py-9">
-          <h1 className="text-2xl font-bold sm:text-[2rem] sm:leading-tight">Hello, {firstName}!</h1>
-          <p className="mt-1.5 text-sm text-blue-50/90 sm:text-base">What do you need today?</p>
-          <div className="mt-5 flex flex-wrap gap-2.5 text-sm font-semibold">
-            <button type="button" onClick={() => go("doctors")} className="rounded-full bg-white px-5 py-2.5 text-slate-900 hover:bg-blue-50">
-              Find a doctor
+      <PhotoBand size="hero" className="rounded-2xl border border-sc-border">
+        <div className="max-w-[34rem] px-5 py-8 sm:px-8 sm:py-10">
+          <p className="text-sm font-medium text-slate-300">Hello, {firstName}</p>
+          <h1 className="mt-1 text-4xl font-extrabold leading-[1.08] tracking-tight sm:text-5xl">
+            Your Health, <br />
+            Our <span className="bg-gradient-to-r from-blue-300 to-blue-500 bg-clip-text text-transparent">Priority</span>
+          </h1>
+          <SearchBox
+            className="mt-5"
+            placeholder="Search hospitals, doctors or treatments"
+            suggest={suggest}
+            onPick={(link) => navigate(link.to)}
+            onSearch={(text) => (text ? go("search", text) : go("hospitals"))}
+          />
+          <div className="mt-3.5 flex flex-wrap gap-2">
+            <button type="button" onClick={gps.refresh} title={gps.error || "Use my device location for distances"} className={chip}>
+              <MapPin className="h-4 w-4 text-sc-accent" /> {gps.status === "detecting" ? "Finding you..." : gps.coords ? "Near me" : "Use my location"}
             </button>
-            <button type="button" onClick={() => go("ambulance")} className="inline-flex items-center gap-2 rounded-full bg-sc-danger px-5 py-2.5 text-white hover:bg-red-700">
-              <Ambulance className="h-4 w-4" /> Book an ambulance
-            </button>
+            {[
+              ["hospitals", "Hospitals"],
+              ["doctors", "Doctors"],
+              ["ambulance", "Ambulance"],
+            ].map(([id, label]) => (
+              <button key={id} type="button" onClick={() => go(id)} className={chip}>
+                {label}
+              </button>
+            ))}
           </div>
         </div>
-      </section>
+        <BetterCare className="absolute right-6 top-6 hidden 2xl:flex" />
+      </PhotoBand>
+
+      <EmergencyStrip inDashboard />
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <MetricTile
@@ -174,17 +197,35 @@ export function PatientHome({ user, data, loaded, gps, activeTrip, activeBooking
         >
           <Sparkline values={countByBucket(halfYear, appointments.map((a) => a.created_at).filter(Boolean))} color="var(--sc-chart-2)" />
         </MetricTile>
-        <a href="tel:112" className="flex flex-col justify-between rounded-2xl bg-sc-danger p-4 text-white shadow-clinical hover:bg-red-700 sm:p-5">
-          <span className="flex h-11 w-11 items-center justify-center rounded-full bg-white/15">
-            <Phone className="h-5 w-5" />
-          </span>
-          <span>
-            <span className="mt-3 block text-2xl font-bold sm:text-3xl">112</span>
-            <span className="mt-0.5 block text-sm font-medium">Emergency call</span>
-            <span className="mt-0.5 block text-xs text-white">India's free emergency number</span>
-          </span>
-        </a>
+        <MetricTile
+          icon={<FileHeart className="h-5 w-5" />}
+          tone="bg-amber-500/15 text-sc-warning"
+          value={number(records.length)}
+          label="Health records"
+          note={newest[0] ? `Newest: ${newest[0].title}` : "Stored encrypted"}
+          onClick={() => go("vault")}
+        />
       </div>
+
+      {hospitals.length > 0 && (
+        <section className="pt-2">
+          <SectionHead
+            eyebrow="Discover Hospitals"
+            title={nearest ? "Hospitals" : "Hospitals You"}
+            accent={nearest ? "Near You" : "Can Book Here"}
+            action={
+              <button type="button" onClick={() => go("hospitals")} className={outlineButton}>
+                View All Hospitals <ArrowRight className="h-4 w-4" />
+              </button>
+            }
+          />
+          <div className={`mt-4 ${cardRow} lg:!grid-cols-2 xl:!grid-cols-4`}>
+            {hospitals.slice(0, 4).map((h) => (
+              <HospitalCard key={h.id} hospital={h} />
+            ))}
+          </div>
+        </section>
+      )}
 
       <div className="grid gap-5 xl:grid-cols-12">
         <div className="xl:col-span-7 [&>section]:h-full">
@@ -200,7 +241,7 @@ export function PatientHome({ user, data, loaded, gps, activeTrip, activeBooking
         </div>
         <div className="xl:col-span-5 [&>section]:h-full">
           <Card
-            title="Hospitals near you"
+            title="On the map"
             action={
               <button type="button" className={linkButton} onClick={() => go("hospitals")}>
                 View all <ArrowRight className="h-3.5 w-3.5" />
@@ -231,26 +272,15 @@ export function PatientHome({ user, data, loaded, gps, activeTrip, activeBooking
         </div>
       </div>
 
-      <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-        <Card title="Quick actions">
-          <div className="grid grid-cols-2 gap-3 text-xs font-semibold">
-            {[
-              ["ambulance", "Book ambulance", <Ambulance className="h-5 w-5" />, "bg-sc-danger/10 text-sc-danger"],
-              ["doctors", "Find doctors", <Stethoscope className="h-5 w-5" />, "bg-sc-primary/10 text-sc-primary"],
-              ["vault", "Upload records", <FileUp className="h-5 w-5" />, "bg-sc-success/10 text-sc-success"],
-              ["ai", "AI assistant", <Sparkles className="h-5 w-5" />, "bg-sc-secondary/10 text-sc-secondary"],
-            ].map(([id, label, icon, tone]) => (
-              <button key={id} type="button" onClick={() => go(id)} className="flex flex-col items-start gap-3 rounded-2xl border border-sc-border p-4 text-left hover:border-sc-primary/50 hover:bg-sc-elevated">
-                <span className={`flex h-10 w-10 items-center justify-center rounded-full ${tone}`}>{icon}</span>
-                {label}
-              </button>
-            ))}
-          </div>
-        </Card>
+      <section className="pt-2">
+        <SectionHead eyebrow="Our Services" title="What Do You" accent="Need Today?" />
+        <ServiceTiles className="mt-4" />
+      </section>
 
+      <div className="grid gap-5 md:grid-cols-2">
         <AmbulanceCard booking={activeBooking} trip={activeTrip} fleet={fleet} go={go} />
 
-        <div className="md:col-span-2 xl:col-span-1 [&>section]:h-full">
+        <div className="[&>section]:h-full">
           <Card
             title="Appointments"
             action={
@@ -375,6 +405,8 @@ export function PatientHome({ user, data, loaded, gps, activeTrip, activeBooking
           </Card>
         </div>
       </div>
+
+      <RecordsBanner />
 
       <p className="px-1 pb-2 text-center text-xs text-sc-muted">
         SMARTCARE is a university project prototype, not an emergency service. Entries marked "demo" are fictional. In a real emergency call 112.

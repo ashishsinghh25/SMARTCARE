@@ -1,8 +1,9 @@
 import React, { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Eye, EyeOff, Phone } from "lucide-react";
-import { BrandMark, HospitalScene } from "../components/Brand";
-import { ThemeToggle } from "../components/ThemeToggle";
+import duskPhoto from "../assets/home/hospital-dusk-phone.webp";
+import { BrandLockup } from "../components/Brand";
+import { ThemeSwitch } from "../components/ThemeToggle";
 import { homeRouteFor, useAuth } from "../context/AuthContext";
 
 const input = "h-12 w-full rounded-xl border border-sc-border bg-sc-elevated px-4 text-sm outline-none focus:border-sc-primary";
@@ -32,28 +33,29 @@ export function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-sc-bg p-3 text-sc-text lg:grid lg:grid-cols-12">
-      <div className="relative hidden overflow-hidden rounded-3xl bg-[#111827] text-white lg:col-span-5 lg:block">
-        <HospitalScene className="absolute inset-x-0 bottom-0 h-1/2 w-full opacity-80" />
+    <div className="sc-page min-h-screen p-3 text-sc-text lg:grid lg:grid-cols-12">
+      <div className="dark relative hidden overflow-hidden rounded-2xl border border-sc-border bg-sc-night text-sc-text lg:col-span-5 lg:block">
+        <img src={duskPhoto} alt="" className="absolute inset-x-0 bottom-0 h-[62%] w-full object-cover object-[40%_50%]" />
+        <div aria-hidden="true" className="absolute inset-x-0 bottom-0 h-[62%] bg-gradient-to-b from-sc-night via-sc-night/25 to-sc-night/40" />
         <div className="relative space-y-12 p-10">
-          <Link to="/" className="flex items-center gap-3" aria-label="SMARTCARE home page">
-            <BrandMark className="h-11 w-11" />
-            <span className="text-xl font-extrabold tracking-wide">SMARTCARE</span>
+          <Link to="/" className="inline-block" aria-label="SMARTCARE home page">
+            <BrandLockup />
           </Link>
           <div>
-            <h2 className="max-w-sm text-3xl font-extrabold leading-tight">Your doctors, reports and visits are waiting inside</h2>
-            <p className="mt-3 max-w-sm text-sm text-slate-300">Only you decide which doctor can open a report, and you can stop sharing at any time.</p>
+            <h2 className="max-w-md text-4xl font-extrabold leading-[1.1] tracking-tight">
+              Your Health, Our <span className="text-sc-accent">Priority</span>
+            </h2>
+            <p className="mt-4 max-w-sm text-sm text-sc-muted">Your appointments, reports and bookings are waiting inside. Only you decide which doctor can open a report, and you can stop sharing at any time.</p>
           </div>
         </div>
       </div>
 
       <div className="flex min-h-[calc(100vh-1.5rem)] flex-col px-3 py-4 sm:px-8 lg:col-span-7">
         <div className="flex items-center justify-between">
-          <Link to="/" className="flex items-center gap-2.5 lg:invisible" aria-label="SMARTCARE home page">
-            <BrandMark className="h-9 w-9" />
-            <span className="font-extrabold tracking-wide">SMARTCARE</span>
+          <Link to="/" className="lg:invisible" aria-label="SMARTCARE home page">
+            <BrandLockup markClass="h-9 w-9" taglineClass="hidden" />
           </Link>
-          <ThemeToggle />
+          <ThemeSwitch />
         </div>
 
         <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center py-8">
@@ -92,7 +94,7 @@ export function LoginPage() {
                 </button>
               </div>
             </div>
-            <button type="submit" disabled={loading} className="h-12 w-full rounded-xl bg-sc-primary text-sm font-semibold text-white hover:bg-sc-primary-hover disabled:opacity-60">
+            <button type="submit" disabled={loading} className="h-12 w-full rounded-full bg-sc-primary text-sm font-semibold text-white hover:bg-sc-primary-hover disabled:opacity-60">
               {loading ? "Signing in..." : "Sign in"}
             </button>
           </form>

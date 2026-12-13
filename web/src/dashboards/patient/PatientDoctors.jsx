@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Building2, CalendarClock, Languages, Search, Video, X } from "lucide-react";
-import { Avatar } from "../../components/DashboardShell";
+import { DoctorPicture } from "../../components/Avatar";
 import { Card, Field, formatWhen, inputClass, localDay, plainButton, primaryButton, rupees, StatusPill, useAction } from "../../components/PartnerUI";
 import { ActionMessage, SectionState, useApiResource } from "../../components/StatusViews";
 import { apiFetch } from "../../services/api";
@@ -44,7 +44,7 @@ function SlotPicker({ doctorId, date, time, onDate, onTime }) {
                 disabled={!s.free}
                 aria-pressed={time === s.slot_time}
                 onClick={() => onTime(s.slot_time)}
-                className={`rounded-xl border px-3.5 py-2 text-xs font-semibold tabular-nums ${
+                className={`rounded-full border px-3.5 py-2 text-xs font-semibold tabular-nums ${
                   time === s.slot_time ? "border-sc-primary bg-sc-primary text-white" : s.free ? "border-sc-border hover:border-sc-primary" : "border-transparent bg-sc-elevated text-sc-muted line-through opacity-60"
                 }`}
               >
@@ -75,7 +75,7 @@ export function Dialog({ title, onClose, children }) {
         onClose();
       }}
       onClick={(e) => e.target === ref.current && onClose()}
-      className="m-auto w-[min(32rem,calc(100vw-2rem))] rounded-3xl border border-sc-border bg-sc-surface p-0 text-sc-text shadow-clinical-lg backdrop:bg-black/60"
+      className="m-auto w-[min(32rem,calc(100vw-2rem))] rounded-2xl border border-sc-border bg-sc-surface p-0 text-sc-text shadow-clinical-lg backdrop:bg-black/60"
     >
       <div className="max-h-[85vh] overflow-y-auto p-5 sm:p-6">
         <div className="mb-4 flex items-start justify-between gap-3">
@@ -137,7 +137,7 @@ function BookingDialog({ doctor, onClose, onBooked }) {
         {modes.length > 1 && (
           <div className="grid grid-cols-2 gap-2 text-xs font-semibold">
             {modes.map(([id, label]) => (
-              <button key={id} type="button" aria-pressed={mode === id} onClick={() => setMode(id)} className={`rounded-xl border py-2.5 ${mode === id ? "border-sc-primary bg-sc-primary/10 text-sc-primary" : "border-sc-border"}`}>
+              <button key={id} type="button" aria-pressed={mode === id} onClick={() => setMode(id)} className={`rounded-full border py-2.5 ${mode === id ? "border-sc-primary bg-sc-primary/10 text-sc-primary" : "border-sc-border"}`}>
                 {label}
               </button>
             ))}
@@ -147,7 +147,7 @@ function BookingDialog({ doctor, onClose, onBooked }) {
         <Field label="Reason for the visit (optional)">
           <textarea rows={2} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} className={inputClass} />
         </Field>
-        <button type="submit" disabled={busy || !time} className="w-full rounded-xl bg-sc-primary py-3 text-sm font-semibold text-white hover:bg-sc-primary-hover disabled:opacity-50">
+        <button type="submit" disabled={busy || !time} className="w-full rounded-full bg-sc-primary py-3 text-sm font-semibold text-white hover:bg-sc-primary-hover disabled:opacity-50">
           {busy ? "Booking..." : !time ? "Choose a time" : fee > 0 ? `Pay ${rupees(fee)} (test) and book` : "Book appointment"}
         </button>
         {fee > 0 && <p className="text-center text-xs text-sc-muted">Test payment only: no real money is taken.</p>}
@@ -173,12 +173,12 @@ export function DoctorSearch({ doctors, loaded, initialQuery = "", onBooked, go 
       .filter((d) => !mode || (mode === "online" ? d.online_enabled : d.in_person_enabled !== false))
       .sort((a, b) => (sort === "fee" ? (a.consultation_fee ?? 1e9) - (b.consultation_fee ?? 1e9) : (b.experience_years || 0) - (a.experience_years || 0)));
   }, [doctors, q, speciality, mode, sort]);
-  const select = "h-11 rounded-xl border border-sc-border bg-sc-surface px-3 text-xs font-medium";
+  const select = "h-11 rounded-full border border-sc-border bg-sc-surface px-3 text-xs font-medium";
 
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap gap-2.5">
-        <label className="flex h-11 min-w-[14rem] flex-1 items-center gap-2.5 rounded-xl border border-sc-border bg-sc-surface px-3.5 focus-within:border-sc-primary">
+        <label className="flex h-11 min-w-[14rem] flex-1 items-center gap-2.5 rounded-full border border-sc-border bg-sc-surface px-3.5 focus-within:border-sc-primary">
           <Search className="h-4 w-4 text-sc-muted" />
           <input type="search" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search doctors" placeholder="Doctor, speciality, hospital or city" className="w-full bg-transparent text-sm outline-none" />
         </label>
@@ -207,7 +207,7 @@ export function DoctorSearch({ doctors, loaded, initialQuery = "", onBooked, go 
           {rows.map((d) => (
             <article key={d.id} className="flex flex-col rounded-2xl border border-sc-border bg-sc-surface p-5 shadow-clinical">
               <div className="flex items-start gap-3.5">
-                <Avatar name={d.full_name} className="h-14 w-14 text-base" />
+                <DoctorPicture id={d.id} name={d.full_name} className="h-16 w-16 text-base" />
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <h3 className="text-base font-bold">{d.full_name}</h3>
@@ -243,7 +243,7 @@ export function DoctorSearch({ doctors, loaded, initialQuery = "", onBooked, go 
                 <p className="text-xs text-sc-muted">
                   Fee <span className="block text-lg font-bold text-sc-text">{Number(d.consultation_fee) > 0 ? rupees(d.consultation_fee) : "Free"}</span>
                 </p>
-                <button type="button" onClick={() => setBooking(d)} className="rounded-xl bg-sc-primary px-5 py-2.5 text-xs font-semibold text-white hover:bg-sc-primary-hover">
+                <button type="button" onClick={() => setBooking(d)} className="rounded-full bg-sc-primary px-5 py-2.5 text-xs font-semibold text-white hover:bg-sc-primary-hover">
                   Book
                 </button>
               </div>
@@ -329,7 +329,7 @@ export function MyAppointments({ appointments, loaded, reload, onMessage, go }) 
         <ul className="divide-y divide-sc-border">
           {rows.map((a) => (
             <li key={a.id} className="flex flex-wrap items-center gap-x-4 gap-y-3 py-4 text-xs first:pt-0 last:pb-0">
-              <Avatar name={a.doctor_name} className="h-12 w-12 text-sm" />
+              <DoctorPicture id={a.doctor_id} name={a.doctor_name} className="h-12 w-12 text-sm" />
               <div className="min-w-[12rem] flex-1">
                 <p className="text-sm font-bold">{a.doctor_name}</p>
                 <p className="text-sc-muted">{[a.department, a.hospital_name].filter(Boolean).join(", ")}</p>

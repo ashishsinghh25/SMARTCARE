@@ -366,3 +366,34 @@ def test_mock_registry_and_feeds_never_store_government_ids(client):
         assert db.query(HospitalFacilityIdentifier).join(Hospital).filter(
             Hospital.is_mock_data.is_(True), HospitalFacilityIdentifier.identifier_type == "ABDM_HFR_ID"
         ).count() == 0
+
+
+def test_the_four_more_demo_doctors_are_labelled_and_bookable(client):
+    """They are fictional, can never be verified, take appointments, and the demo hospital sees these."""
+    doctors = {d["id"]: d for d in client.get("/api/doctors").get_json()["doctors"]}
+    assert {"doc-1", "doc-2", "doc-3", "doc-4", "doc-5"} <= set(doctors)
+    for doctor_id in ("doc-2", "doc-3", "doc-4", "doc-5"):
+        doctor = doctors[doctor_id]
+        assert doctor["is_simulated"] is True and not doctor["is_verified"] and not doctor["online_enabled"]
+        assert not doctor.get("medical_registration_number") and not doctor.get("rating")
+    admin = _hdr(client, HOSPITAL_ADMIN)
+    assert client.patch("/api/doctors/doc-5/verify", headers=admin).status_code >= 400
+    assert firebase_gw.store.get_doc("doctor_profiles", "doc-5")["is_verified"] is False
+
+    patient = _hdr(client, PATIENT)
+    slot = {"doctor_id": "doc-5", "appointment_date": day(81), "slot_time": "09:30"}
+    assert client.post("/api/appointments/reserve", headers=patient, json=slot).status_code == 200
+    order = client.post("/api/payments/create-order", headers=patient, json={"doctor_id": "doc-5"}).get_json()["payment"]
+    paid = client.post(
+        "/api/payments/verify",
+        headers=patient,
+        json={"payment_id": order["id"], "razorpay_order_id": order["razorpay_order_id"], "razorpay_payment_id": "pay_test_1", "razorpay_signature": "test_verified_sig"},
+    )
+    assert paid.status_code == 200
+    booked = client.post("/api/appointments/book", headers=patient, json={**slot, "visit_type": "in_person", "payment_id": order["id"]})
+    assert booked.status_code == 201, booked.get_json()
+    appointment = booked.get_json()["appointment"]
+    assert appointment["doctor_name"] == "Dr. Priya Sharma"
+    assert any(a["id"] == appointment["id"] for a in client.get("/api/appointments", headers=admin).get_json()["appointments"])
+    assert client.patch(f"/api/appointments/{appointment['id']}/respond", headers=admin, json={"action": "accept"}).status_code == 200
+    assert client.patch(f"/api/appointments/{appointment['id']}/cancel", headers=patient, json={}).status_code == 200

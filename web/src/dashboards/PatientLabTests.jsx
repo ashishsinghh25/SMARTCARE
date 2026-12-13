@@ -221,7 +221,7 @@ function BookingForm({ test, lab, busy, onBook, onCancel }) {
             <legend className="font-semibold text-sc-muted">Time</legend>
             <div className="mt-1 flex flex-wrap gap-2">
               {open.map((s) => (
-                <button key={s.time} type="button" aria-pressed={slot === s.time} onClick={() => setSlot(s.time)} className={`rounded-lg border px-2.5 py-1.5 font-semibold ${slot === s.time ? "border-sc-primary bg-sc-primary text-white" : "border-sc-border"}`}>
+                <button key={s.time} type="button" aria-pressed={slot === s.time} onClick={() => setSlot(s.time)} className={`rounded-full border px-2.5 py-1.5 font-semibold ${slot === s.time ? "border-sc-primary bg-sc-primary text-white" : "border-sc-border"}`}>
                   {s.time}
                 </button>
               ))}

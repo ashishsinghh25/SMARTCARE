@@ -4,6 +4,7 @@ import { io } from "socket.io-client";
 import { Phone } from "lucide-react";
 import { LiveAmbulanceMap } from "../components/LiveAmbulanceMap";
 import { DispatchTimeline } from "../components/DispatchTimeline";
+import { PublicFooter } from "../components/PublicFooter";
 import { PublicHeader } from "../components/PublicHeader";
 import { apiFetch, getSocketUrl, getToken } from "../services/api";
 import { gpsWords } from "../components/mapTiles";
@@ -78,9 +79,9 @@ export function LiveTrackPage() {
 
   const simulated = trip && (trip.demo_only || !trip.dispatch_confirmed);
   return (
-    <div className="min-h-screen bg-sc-bg text-sc-text">
+    <div className="sc-page flex min-h-screen flex-col text-sc-text">
       <PublicHeader />
-      <main className="mx-auto max-w-7xl space-y-5 px-4 py-6 sm:px-6">
+      <main className="w-full flex-1 mx-auto max-w-7xl space-y-5 px-4 py-6 sm:px-6">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h1 className="text-2xl font-extrabold tracking-tight">Ambulance trip</h1>
@@ -142,6 +143,7 @@ export function LiveTrackPage() {
           </div>
         )}
       </main>
+      <PublicFooter />
     </div>
   );
 }

@@ -101,9 +101,10 @@ const CHIP = "rounded-lg border border-sc-border bg-sc-surface/95 px-2.5 py-1.5 
 /**
  * trip: a running booking with pickup, destination and routes. reference: the university.
  * onPickup(lat, lng): called when somebody clicks on the free map. card: show details of the chosen vehicle on
- * the map. quiet: for the home page, without zooming by the mouse wheel and without the buttons.
+ * the map. quiet: for the home page, without zooming by the mouse wheel and without the buttons. label: false only where
+ * the page itself writes SIMULATED DEMO on the map.
  */
-export function DemoFleetMap({ fleet, reference, pickup = null, trip = null, selectedId = null, onSelect, onPickup = null, card = true, quiet = false, className = "rounded-2xl border border-sc-border", heightClass = "h-[420px] sm:h-[560px]" }) {
+export function DemoFleetMap({ fleet, reference, pickup = null, trip = null, selectedId = null, onSelect, onPickup = null, card = true, quiet = false, label = true, className = "rounded-2xl border border-sc-border", heightClass = "h-[420px] sm:h-[560px]" }) {
   const { resolved } = useTheme();
   const boxRef = useRef(null);
   const mapRef = useRef(null);
@@ -126,7 +127,7 @@ export function DemoFleetMap({ fleet, reference, pickup = null, trip = null, sel
     const unit = trip && fleet?.units.find((u) => u.id === trip.ambulance.id);
     const points = trip ? [withPatient ? trip.destination : trip.pickup, unit] : [reference, pickup, ...(fleet?.units || [])];
     const known = [...points.filter((p) => p?.lat != null).map((p) => [p.lat, p.lng]), ...(road || [])];
-    if (known.length) map.fitBounds(L.latLngBounds(known), { paddingTopLeft: [45, quiet ? 45 : 70], paddingBottomRight: [45, quiet ? 45 : 70], maxZoom: 16 });
+    if (known.length) map.fitBounds(L.latLngBounds(known), { paddingTopLeft: [quiet ? 22 : 45, label ? (quiet ? 45 : 70) : 150], paddingBottomRight: [quiet ? 22 : 45, quiet ? 30 : 70], maxZoom: 16 });
   };
 
   // One map and one animation for its whole life.
@@ -277,7 +278,7 @@ export function DemoFleetMap({ fleet, reference, pickup = null, trip = null, sel
     const layer = fixedRef.current;
     if (!layer) return;
     layer.clearLayers();
-    L.marker([reference.lat, reference.lng], { icon: universityIcon(), title: reference.name, alt: reference.name, zIndexOffset: 100 }).bindTooltip(safe(reference.name), { permanent: !trip, direction: "bottom", offset: [0, 14], pane: "placeNames" }).addTo(layer);
+    L.marker([reference.lat, reference.lng], { icon: universityIcon(), title: reference.name, alt: reference.name, zIndexOffset: 100 }).bindTooltip(safe(reference.name), { permanent: !trip && !quiet, direction: "bottom", offset: [0, 14], pane: "placeNames" }).addTo(layer);
     if (trip) L.marker([trip.destination.lat, trip.destination.lng], { icon: createHospitalIcon(), title: trip.destination.name, alt: "Destination" }).bindPopup(`<strong>${safe(trip.destination.name)}</strong><br/>Destination in the demonstration. The hospital is not contacted.`).addTo(layer);
     const start = trip?.pickup || pickup;
     if (start) L.marker([start.lat, start.lng], { icon: createPatientIcon(), title: "Pickup point", alt: "Pickup point" }).bindPopup(`<strong>Pickup point</strong><br/>${safe(start.label)}`).addTo(layer);
@@ -331,7 +332,7 @@ export function DemoFleetMap({ fleet, reference, pickup = null, trip = null, sel
       <div ref={boxRef} className="z-0 h-full w-full" aria-label="Map of the simulated ambulances" />
       <div className="pointer-events-none absolute inset-x-3 top-3 z-[400] flex flex-wrap items-start justify-between gap-2">
         <div className="space-y-1.5">
-          <p className={`w-fit font-bold text-sc-warning ${CHIP}`}>DEMO MODE: simulated GPS</p>
+          {label && <p className={`w-fit font-bold text-sc-warning ${CHIP}`}>DEMO MODE: simulated GPS</p>}
           {onPickup && <p className={`w-fit text-sc-muted ${CHIP}`}>Click the map to set the pickup point</p>}
           {tilesMissing && (
             <p role="status" className={`w-fit text-sc-muted ${CHIP}`}>
@@ -342,7 +343,7 @@ export function DemoFleetMap({ fleet, reference, pickup = null, trip = null, sel
         {!quiet && (
           <div className="pointer-events-auto flex gap-1.5">
             {trip && (
-              <button type="button" aria-pressed={follow} onClick={() => setFollow(!follow)} className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[12px] font-semibold shadow-sm ${follow ? "border-sc-primary bg-sc-primary text-white" : "border-sc-border bg-sc-surface/95 hover:bg-sc-surface"}`}>
+              <button type="button" aria-pressed={follow} onClick={() => setFollow(!follow)} className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-[12px] font-semibold shadow-sm ${follow ? "border-sc-primary bg-sc-primary text-white" : "border-sc-border bg-sc-surface/95 hover:bg-sc-surface"}`}>
                 <Navigation2 className="h-3 w-3" /> Follow
               </button>
             )}

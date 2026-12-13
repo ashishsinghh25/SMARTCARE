@@ -238,7 +238,7 @@ export function LiveBookingTracker({ bookingId = null, shareToken = null, canSha
           <p className="mt-1 font-bold">{booking.driver_name || "Not assigned yet"}</p>
           <p className="text-sc-muted">{[booking.vehicle_number, booking.ambulance_type].filter(Boolean).join(", ") || "No vehicle yet"}</p>
           {booking.driver_phone && (
-            <a href={`tel:${booking.driver_phone}`} className="mt-2 inline-flex items-center gap-1 rounded-lg border border-sc-border px-2.5 py-1 font-bold text-sc-primary">
+            <a href={`tel:${booking.driver_phone}`} className="mt-2 inline-flex items-center gap-1 rounded-full border border-sc-border px-2.5 py-1 font-bold text-sc-primary">
               <Phone className="h-3 w-3" /> Call driver
             </a>
           )}
@@ -258,14 +258,14 @@ export function LiveBookingTracker({ bookingId = null, shareToken = null, canSha
 
       <div className="flex flex-wrap items-center gap-2">
         {canShare && !ended && (
-          <button type="button" onClick={shareLink} className="inline-flex items-center gap-1.5 rounded-xl border border-sc-border px-4 py-2.5 text-xs font-semibold hover:bg-sc-elevated">
+          <button type="button" onClick={shareLink} className="inline-flex items-center gap-1.5 rounded-full border border-sc-border px-4 py-2.5 text-xs font-semibold hover:bg-sc-elevated">
             <Copy className="h-3.5 w-3.5" /> Share tracking with an emergency contact
           </button>
         )}
-        <a href="tel:112" className="inline-flex items-center gap-1.5 rounded-xl bg-sc-danger px-4 py-2.5 text-xs font-semibold text-white">
+        <a href="tel:112" className="inline-flex items-center gap-1.5 rounded-full bg-sc-danger px-4 py-2.5 text-xs font-semibold text-white">
           <Phone className="h-3.5 w-3.5" /> Call 112
         </a>
-        <button type="button" onClick={load} className="inline-flex items-center gap-1.5 rounded-xl border border-sc-border px-4 py-2.5 text-xs font-semibold hover:bg-sc-elevated">
+        <button type="button" onClick={load} className="inline-flex items-center gap-1.5 rounded-full border border-sc-border px-4 py-2.5 text-xs font-semibold hover:bg-sc-elevated">
           <RefreshCw className="h-3.5 w-3.5" /> Refresh
         </button>
       </div>

@@ -1,6 +1,5 @@
 import L from "leaflet";
-
-export const OPENSTREETMAP_TILE_URL = "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png";
+import { OPENSTREETMAP_TILE_URL } from "./tileAddress";
 
 const OPENSTREETMAP_ATTRIBUTION =
   '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';

@@ -15,7 +15,7 @@ const date = (iso) => (iso ? new Date(iso).toLocaleDateString("en-IN", { day: "n
 
 function CallButton({ phone }) {
   return (
-    <a href={callLink(phone)} className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-sc-danger/10 px-3 py-2 font-semibold text-sc-danger hover:bg-sc-danger/15">
+    <a href={callLink(phone)} className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-sc-danger/10 px-3 py-2 font-semibold text-sc-danger hover:bg-sc-danger/15">
       <Phone className="h-3.5 w-3.5" /> {phone}
     </a>
   );

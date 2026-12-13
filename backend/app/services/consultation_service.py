@@ -372,6 +372,7 @@ def visit_view(appt: dict[str, Any], user: dict[str, Any]) -> dict[str, Any]:
     shown = for_viewer(user, appt)
     view = {
         "appointment_id": appt["id"],
+        "doctor_id": appt.get("doctor_id"),
         "doctor_name": appt.get("doctor_name"),
         "patient_name": shown.get("patient_name"),
         "department": appt.get("department"),

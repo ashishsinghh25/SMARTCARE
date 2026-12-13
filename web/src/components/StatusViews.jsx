@@ -72,7 +72,7 @@ export function SectionState({ loading, error, onRetry, isEmpty = false, emptyTe
           <button
             type="button"
             onClick={onRetry}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-red-500/40 px-2.5 py-1 font-semibold hover:bg-red-500/10"
+            className="inline-flex items-center gap-1.5 rounded-full border border-red-500/40 px-2.5 py-1 font-semibold hover:bg-red-500/10"
           >
             <RefreshCw className="h-3.5 w-3.5" /> Retry
           </button>
@@ -152,11 +152,11 @@ export class ErrorBoundary extends React.Component {
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="rounded-xl bg-sc-primary px-4 py-2 text-xs font-bold text-white"
+              className="rounded-full bg-sc-primary px-4 py-2 text-xs font-bold text-white"
             >
               Reload
             </button>
-            <a href="/" className="rounded-xl border border-sc-border px-4 py-2 text-xs font-semibold">
+            <a href="/" className="rounded-full border border-sc-border px-4 py-2 text-xs font-semibold">
               Home
             </a>
           </div>
@@ -173,7 +173,7 @@ export function NotFoundPage() {
         <p className="font-display text-4xl font-extrabold text-sc-primary">404</p>
         <h1 className="mt-2 font-display text-lg font-extrabold">Page not found</h1>
         <p className="mt-2 text-xs text-sc-muted">The address you opened does not exist in SMARTCARE.</p>
-        <Link to="/" className="mt-5 inline-block rounded-xl bg-sc-primary px-4 py-2 text-xs font-bold text-white">
+        <Link to="/" className="mt-5 inline-block rounded-full bg-sc-primary px-4 py-2 text-xs font-bold text-white">
           Go to the home page
         </Link>
       </div>

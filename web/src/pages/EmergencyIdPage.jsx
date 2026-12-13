@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Phone } from "lucide-react";
 import { EmergencyDetails } from "../components/EmergencyId";
 import { Card, inputClass, primaryButton } from "../components/PartnerUI";
+import { PublicFooter } from "../components/PublicFooter";
 import { PublicHeader } from "../components/PublicHeader";
 import { SectionState } from "../components/StatusViews";
 import { useAuth } from "../context/AuthContext";
@@ -48,11 +49,11 @@ export function EmergencyIdPage() {
   }, [loading, user, code, open]);
 
   return (
-    <div className="min-h-screen bg-sc-bg text-sc-text">
+    <div className="sc-page flex min-h-screen flex-col text-sc-text">
       <PublicHeader />
-      <main className="mx-auto max-w-2xl space-y-5 px-4 py-6 sm:px-6">
+      <main className="w-full flex-1 mx-auto max-w-2xl space-y-5 px-4 py-6 sm:px-6">
         <h1 className="text-2xl font-extrabold tracking-tight">Emergency ID</h1>
-        <a href="tel:112" className="flex items-center gap-4 rounded-3xl bg-sc-danger p-5 text-white">
+        <a href="tel:112" className="flex items-center gap-4 rounded-2xl bg-sc-danger p-5 text-white">
           <Phone className="h-7 w-7" />
           <span>
             <span className="block text-xl font-bold">Call 112 first</span>
@@ -94,6 +95,7 @@ export function EmergencyIdPage() {
           <p className="mt-3 text-xs text-sc-muted">Point your phone camera at the QR code and open the link it finds. The person is told each time the card is opened.</p>
         </Card>
       </main>
+      <PublicFooter />
     </div>
   );
 }

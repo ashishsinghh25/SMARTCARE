@@ -31,7 +31,9 @@ export default {
           danger: c("sc-danger-rgb"),
           warning: c("sc-warning-rgb"),
           success: c("sc-success-rgb"),
-          nav: c("sc-nav-rgb"),
+          // Always dark, in both themes: the picture band, the footer, the login picture.
+          night: "#050b18",
+          accent: c("sc-accent-rgb"),
         },
       },
       // Text needs more contrast than fills: the same names, with a readable step for each theme.
@@ -39,6 +41,7 @@ export default {
         sc: {
           primary: c("sc-primary-text-rgb"),
           secondary: c("sc-secondary-text-rgb"),
+          accent: c("sc-accent-rgb"),
           text: c("sc-text-rgb"),
           muted: c("sc-muted-rgb"),
           danger: c("sc-danger-text-rgb"),
@@ -47,8 +50,8 @@ export default {
         },
       },
       boxShadow: {
-        clinical: "0 1px 2px rgb(17 24 39 / 0.04), 0 10px 28px -18px rgb(17 24 39 / 0.18)",
-        "clinical-lg": "0 2px 6px rgb(17 24 39 / 0.05), 0 24px 48px -20px rgb(17 24 39 / 0.22)",
+        clinical: "0 1px 2px rgb(10 24 60 / 0.04), 0 12px 30px -20px rgb(10 24 60 / 0.25)",
+        "clinical-lg": "0 2px 6px rgb(10 24 60 / 0.06), 0 26px 52px -22px rgb(10 24 60 / 0.35)",
       },
     },
   },

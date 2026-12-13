@@ -49,6 +49,11 @@ export function AuthProvider({ children }) {
     return () => window.removeEventListener(SESSION_ENDED_EVENT, onEnded);
   }, []);
 
+  // "system" is what every account starts with, so only a chosen light or dark theme follows the person.
+  const applyAccountTheme = (account) => {
+    if (["light", "dark"].includes(account?.theme_preference)) setMode(account.theme_preference, { save: false });
+  };
+
   const refresh = async () => {
     if (!getToken()) {
       setUser(null);
@@ -60,7 +65,7 @@ export function AuthProvider({ children }) {
       const res = await apiFetch("/auth/profile");
       setUser(res.user);
       setConnectionError(null);
-      if (res.user?.theme_preference) setMode(res.user.theme_preference, { save: false });
+      applyAccountTheme(res.user);
     } catch (err) {
       if (err?.status === 401 || err?.status === 403) {
         clearToken();
@@ -92,7 +97,7 @@ export function AuthProvider({ children }) {
     setUser(res.user);
     setConnectionError(null);
     setSessionNotice(null);
-    if (res.user?.theme_preference) setMode(res.user.theme_preference, { save: false });
+    applyAccountTheme(res.user);
     return res.user;
   };
 

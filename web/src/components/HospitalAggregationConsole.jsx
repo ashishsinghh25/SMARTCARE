@@ -184,7 +184,7 @@ export function HospitalAggregationConsole({ onHospitalMutated }) {
             type="button"
             disabled={busy}
             onClick={runSweep}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-sc-border bg-sc-elevated px-3.5 py-2 text-xs font-bold hover:border-sc-primary"
+            className="inline-flex items-center gap-1.5 rounded-full border border-sc-border bg-sc-elevated px-3.5 py-2 text-xs font-bold hover:border-sc-primary"
           >
             <RefreshCw className="h-3.5 w-3.5" /> Check all sources now
           </button>
@@ -234,7 +234,7 @@ export function HospitalAggregationConsole({ onHospitalMutated }) {
           <input placeholder="PIN code" value={searchForm.pincode} onChange={(e) => setSearchForm({ ...searchForm, pincode: e.target.value })} className="rounded-xl border border-sc-border bg-sc-elevated px-3 py-2" />
           <input placeholder="Hospital name" value={searchForm.query} onChange={(e) => setSearchForm({ ...searchForm, query: e.target.value })} className="rounded-xl border border-sc-border bg-sc-elevated px-3 py-2" />
         </div>
-        <button type="submit" disabled={busy} className="rounded-xl bg-sc-primary px-5 py-2.5 text-xs font-bold text-white hover:bg-sc-primary-hover">
+        <button type="submit" disabled={busy} className="rounded-full bg-sc-primary px-5 py-2.5 text-xs font-bold text-white hover:bg-sc-primary-hover">
           {busy ? "Searching..." : "Search"}
         </button>
       </form>
@@ -257,7 +257,7 @@ export function HospitalAggregationConsole({ onHospitalMutated }) {
                 key={f.id}
                 type="button"
                 onClick={() => setStatusFilter(f.id)}
-                className={`rounded-lg border px-2.5 py-1 font-semibold ${
+                className={`rounded-full border px-2.5 py-1 font-semibold ${
                   statusFilter === f.id ? "border-sc-primary bg-sc-primary text-white" : "border-sc-border bg-sc-elevated"
                 }`}
               >
@@ -295,7 +295,7 @@ export function HospitalAggregationConsole({ onHospitalMutated }) {
                     <button
                       type="button"
                       onClick={() => openCompare(r.id)}
-                      className="inline-flex items-center gap-1 rounded-lg bg-sc-primary px-3 py-1.5 font-bold text-white"
+                      className="inline-flex items-center gap-1 rounded-full bg-sc-primary px-3 py-1.5 font-bold text-white"
                     >
                       <GitCompare className="h-3.5 w-3.5" /> Compare
                     </button>
@@ -304,7 +304,7 @@ export function HospitalAggregationConsole({ onHospitalMutated }) {
                     <button
                       type="button"
                       onClick={() => handleImport(r.id, "import_new")}
-                      className="inline-flex items-center gap-1 rounded-lg bg-sc-success px-3 py-1.5 font-bold text-white"
+                      className="inline-flex items-center gap-1 rounded-full bg-sc-success px-3 py-1.5 font-bold text-white"
                     >
                       <CheckCircle2 className="h-3.5 w-3.5" /> Add
                     </button>
@@ -313,7 +313,7 @@ export function HospitalAggregationConsole({ onHospitalMutated }) {
                     <button
                       type="button"
                       onClick={() => handleRetry(r.id)}
-                      className="inline-flex items-center gap-1 rounded-lg bg-amber-600 px-3 py-1.5 font-bold text-white"
+                      className="inline-flex items-center gap-1 rounded-full bg-amber-600 px-3 py-1.5 font-bold text-white"
                     >
                       <RotateCcw className="h-3.5 w-3.5" /> Try again
                     </button>
@@ -322,7 +322,7 @@ export function HospitalAggregationConsole({ onHospitalMutated }) {
                     <button
                       type="button"
                       onClick={() => handleReject(r.id)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-sc-border bg-sc-surface px-2.5 py-1.5 font-semibold text-sc-danger"
+                      className="inline-flex items-center gap-1 rounded-full border border-sc-border bg-sc-surface px-2.5 py-1.5 font-semibold text-sc-danger"
                     >
                       <XCircle className="h-3.5 w-3.5" /> Reject
                     </button>
@@ -379,21 +379,21 @@ export function HospitalAggregationConsole({ onHospitalMutated }) {
             <button
               type="button"
               onClick={() => handleImport(compareData.record.id, "merge")}
-              className="rounded-xl bg-sc-primary px-4 py-2 text-xs font-bold text-white"
+              className="rounded-full bg-sc-primary px-4 py-2 text-xs font-bold text-white"
             >
               Merge into the existing entry
             </button>
             <button
               type="button"
               onClick={() => handleImport(compareData.record.id, "import_new")}
-              className="rounded-xl border border-sc-border bg-sc-elevated px-4 py-2 text-xs font-bold"
+              className="rounded-full border border-sc-border bg-sc-elevated px-4 py-2 text-xs font-bold"
             >
               Add as a separate hospital
             </button>
             <button
               type="button"
               onClick={() => handleReject(compareData.record.id)}
-              className="rounded-xl border border-sc-border px-4 py-2 text-xs font-bold text-sc-danger"
+              className="rounded-full border border-sc-border px-4 py-2 text-xs font-bold text-sc-danger"
             >
               Do not use
             </button>
@@ -428,7 +428,7 @@ export function HospitalAggregationConsole({ onHospitalMutated }) {
               <input value={correctForm.name} onChange={(e) => setCorrectForm({ ...correctForm, name: e.target.value })} placeholder="Hospital name" className="w-full rounded-xl border border-sc-border bg-sc-elevated px-3 py-2" />
               <input value={correctForm.phone} onChange={(e) => setCorrectForm({ ...correctForm, phone: e.target.value })} placeholder="Phone" className="w-full rounded-xl border border-sc-border bg-sc-elevated px-3 py-2" />
               <input value={correctForm.address} onChange={(e) => setCorrectForm({ ...correctForm, address: e.target.value })} placeholder="Address" className="w-full rounded-xl border border-sc-border bg-sc-elevated px-3 py-2" />
-              <button type="submit" className="rounded-xl bg-sc-secondary px-4 py-2 font-bold text-white">
+              <button type="submit" className="rounded-full bg-sc-secondary px-4 py-2 font-bold text-white">
                 Save
               </button>
             </form>

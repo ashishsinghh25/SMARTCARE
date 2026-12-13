@@ -143,7 +143,7 @@ function MedicalProfileForm() {
                       onClick={() =>
                         setForm({ ...form, emergency_contacts: form.emergency_contacts.filter((_, idx) => idx !== i) })
                       }
-                      className="rounded-xl border border-sc-border px-3 py-2 text-sc-danger"
+                      className="rounded-full border border-sc-border px-3 py-2 text-sc-danger"
                     >
                       Remove
                     </button>
@@ -155,13 +155,13 @@ function MedicalProfileForm() {
                     onClick={() =>
                       setForm({ ...form, emergency_contacts: [...form.emergency_contacts, { name: "", relation: "", phone: "" }] })
                     }
-                    className="rounded-xl border border-sc-border px-3 py-1.5 font-semibold"
+                    className="rounded-full border border-sc-border px-3 py-1.5 font-semibold"
                   >
                     + Add contact
                   </button>
                 )}
               </div>
-              <button type="submit" disabled={saving} className="rounded-xl bg-sc-primary px-4 py-2 font-bold text-white disabled:opacity-60">
+              <button type="submit" disabled={saving} className="rounded-full bg-sc-primary px-4 py-2 font-bold text-white disabled:opacity-60">
                 {saving ? "Saving..." : "Save medical profile"}
               </button>
             </form>

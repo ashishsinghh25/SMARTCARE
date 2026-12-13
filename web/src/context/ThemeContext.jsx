@@ -5,8 +5,8 @@ const ThemeContext = createContext(null);
 const KEY = "smartcare_theme_mode";
 
 export function ThemeProvider({ children }) {
-  const [mode, setModeState] = useState(() => localStorage.getItem(KEY) || "system");
-  const [resolved, setResolved] = useState("light");
+  const [mode, setModeState] = useState(() => localStorage.getItem(KEY) || "dark");
+  const [resolved, setResolved] = useState("dark");
 
   useEffect(() => {
     const media = window.matchMedia("(prefers-color-scheme: dark)");
@@ -30,13 +30,8 @@ export function ThemeProvider({ children }) {
     }
   };
 
-  const cycleMode = () => {
-    const order = ["light", "dark", "system"];
-    setMode(order[(order.indexOf(mode) + 1) % order.length]);
-  };
-
   return (
-    <ThemeContext.Provider value={{ mode, resolved, setMode, cycleMode }}>
+    <ThemeContext.Provider value={{ mode, resolved, setMode }}>
       {children}
     </ThemeContext.Provider>
   );

@@ -1,247 +1,319 @@
-import React, { useEffect, useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { Ambulance, ArrowRight, Building2, CalendarCheck, FileHeart, FlaskConical, Phone, Pill, Search, Stethoscope } from "lucide-react";
-import { BrandMark } from "../components/Brand";
-import { LiveAmbulanceMap } from "../components/LiveAmbulanceMap";
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Ambulance, ArrowRight, CalendarDays, ChevronDown, Hospital, LocateFixed, MapPin, Stethoscope } from "lucide-react";
+import { DoctorPicture } from "../components/Avatar";
+import { useDismiss } from "../components/NotificationBell";
+import { DemoTag, localDay, rupees } from "../components/PartnerUI";
+import { PublicFooter } from "../components/PublicFooter";
 import { PublicHeader } from "../components/PublicHeader";
+import { BetterCare, careSuggestions, cardRow, EmergencyStrip, HospitalCard, outlineButton, PhotoBand, RecordsBanner, SearchBox, SectionHead, ServiceTiles, useOnScreen } from "../components/Sections";
 import { SectionState, useApiResource } from "../components/StatusViews";
-import { homeRouteFor, useAuth } from "../context/AuthContext";
+import { usePublicFleet } from "../hooks/useDemoFleet";
+import { usePatientLink } from "../hooks/usePatientLink";
+import { useUserLocation } from "../hooks/useUserLocation";
 
-const FEATURES = [
-  [Building2, "Find a hospital", "Search by distance, speciality or emergency care. Every place shows where its details come from."],
-  [CalendarCheck, "Book a doctor", "Pick a free time and see the visit in your dashboard. Payments are in test mode."],
-  [FileHeart, "Keep your records", "Store reports in an encrypted vault. A doctor sees one only after you share it, and you can stop sharing."],
-  [FlaskConical, "Book lab tests", "Choose a test and a time, then open the report in your dashboard."],
-  [Pill, "Medicines and family", "Set medicine reminders and keep profiles for the people you care for."],
-  [Ambulance, "Follow an ambulance", "When a registered driver accepts your booking, the map shows the position their phone sends."],
+const DemoFleetMap = lazy(() => import("../components/DemoFleetMap").then((m) => ({ default: m.DemoFleetMap })));
+
+// label, the word that the speciality must contain
+const FILTERS = [
+  ["Nearest"],
+  ["24×7 emergency", "24x7"],
+  ["Heart", "cardiology"],
+  ["Children", "paediatrics"],
+  ["Women", "gynaecology"],
+  ["Eyes", "ophthalmology"],
+  ["Bones", "orthopaedics"],
 ];
 
-const ROLES = [
-  ["Doctors", "Appointments, prescriptions and records patients share with you"],
-  ["Hospitals", "Your public page, bed numbers, staff and bookings"],
-  ["Ambulance drivers", "Accept bookings and share your position during a trip"],
-  ["Labs and pharmacies", "Your tests or medicines, orders and reports"],
+const MORE = [
+  ["Online visits", "online"],
+  ["Lab tests", "labs"],
+  ["Pharmacy (demo)", "pharmacy"],
+  ["Medicines and family", "care"],
+  ["Blood donors", "blood"],
+  ["Insurance", "insurance"],
+  ["ABHA and benefits", "abha"],
 ];
 
-function NearestEmergency({ centre }) {
-  const { data, loading, error, reload } = useApiResource(
-    `/maps/hospitals/nearby?lat=${centre.latitude}&lng=${centre.longitude}&radius_km=10&emergency_only=true&include_mock=false&include_overpass=false`,
-    { select: (r) => (r.hospitals || []).filter((h) => h.emergency_status === "24x7").slice(0, 4) }
-  );
+const PROVIDERS = [
+  ["Doctor", "doctor"],
+  ["Hospital", "hospital_admin"],
+  ["Ambulance driver", "ambulance_driver"],
+  ["Diagnostic centre", "diagnostic_admin"],
+  ["Pharmacy", "pharmacy_admin"],
+];
+
+/** Where distances are measured from: the university of this project, or the visitor. */
+function PlaceChip({ around, onUniversity, onMe, status }) {
+  const [open, setOpen] = useState(false);
+  const ref = useDismiss(open, () => setOpen(false));
+  const choose = (action) => () => {
+    setOpen(false);
+    action();
+  };
+  const row = "flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm hover:bg-sc-elevated";
   return (
-    <section className="rounded-3xl border border-sc-border bg-sc-surface p-5 shadow-clinical-lg sm:p-6">
-      <h2 className="text-lg font-bold">Open 24 hours for emergencies</h2>
-      <p className="mt-1 text-sm text-sc-muted">Nearest to Sapthagiri College, Bengaluru. Call before you travel.</p>
-      <div className="mt-4">
-        <SectionState loading={loading} error={error} onRetry={reload} isEmpty={!data?.length} emptyText="No hospital listed yet.">
-          <ul className="space-y-2">
-            {(data || []).map((h) => {
-              const phone = h.emergency_phone || h.phone;
-              return (
-                <li key={h.id} className="flex items-center justify-between gap-3 rounded-2xl bg-sc-elevated px-4 py-3">
-                  <div className="min-w-0">
-                    <Link to={`/hospitals/${h.id}`} className="text-sm font-semibold hover:underline">
-                      {h.name}
-                    </Link>
-                    <p className="text-xs text-sc-muted">{h.distance_km} km from the college</p>
-                  </div>
-                  {phone && (
-                    <a href={`tel:${phone.replace(/\s/g, "")}`} aria-label={`Call ${h.name}`} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-sc-danger/10 text-sc-danger hover:bg-sc-danger/15">
-                      <Phone className="h-4 w-4" />
-                    </a>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        </SectionState>
+    <div ref={ref} className="relative">
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className={chip}>
+        <MapPin className="h-4 w-4 text-sc-accent" /> {status === "detecting" ? "Finding you..." : around === "me" ? "Near me" : "Bengaluru"}
+        <ChevronDown className="h-3.5 w-3.5" />
+      </button>
+      {open && (
+        <div className="absolute left-0 top-[calc(100%+8px)] z-30 w-64 rounded-2xl border border-sc-border bg-sc-surface p-1.5 shadow-clinical-lg">
+          <button type="button" onClick={choose(onUniversity)} className={row}>
+            <MapPin className="h-4 w-4 text-sc-accent" /> Around Sapthagiri NPS University, Bengaluru
+          </button>
+          <button type="button" onClick={choose(onMe)} className={row}>
+            <LocateFixed className="h-4 w-4 text-sc-accent" /> Around me
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+const chip = "inline-flex h-9 items-center gap-2 rounded-full border border-sc-border bg-sc-surface/80 px-4 text-[13px] font-medium hover:border-sc-primary/60 hover:bg-sc-elevated";
+
+/** Photo-like drawing, name, speciality, fee and the next free time, which really is free. */
+function DoctorCard({ doctor }) {
+  const patient = usePatientLink();
+  const tomorrow = localDay(1);
+  const slots = useApiResource(`/slots/available?doctor_id=${encodeURIComponent(doctor.id)}&date=${tomorrow}`, { select: (r) => (r.slots || []).find((s) => s.available)?.slot_time || null });
+  return (
+    <Link {...patient("doctors", doctor.full_name)} className="flex flex-col items-center rounded-2xl border border-sc-border bg-sc-surface px-3 pb-4 pt-5 text-center shadow-clinical hover:border-sc-primary/60">
+      <DoctorPicture id={doctor.id} name={doctor.full_name} className="h-[72px] w-[72px] text-xl" />
+      <h3 className="mt-3 text-sm font-bold">{doctor.full_name}</h3>
+      <p className="text-xs text-sc-muted">{doctor.speciality}</p>
+      <p className="mt-2.5 flex items-center gap-1.5 text-xs font-semibold">
+        <CalendarDays className="h-3.5 w-3.5 text-sc-accent" />
+        {slots.loading ? "..." : slots.data ? `Tomorrow ${slots.data}` : "See free times"}
+      </p>
+      <p className="mt-1 text-xs text-sc-muted">{Number(doctor.consultation_fee) > 0 ? `Fee ${rupees(doctor.consultation_fee)}` : "Free visit"}</p>
+      {doctor.is_simulated && (
+        <span className="mt-2.5">
+          <DemoTag show />
+        </span>
+      )}
+    </Link>
+  );
+}
+
+/** The simulated ambulances, moving now. Loaded only while this part is on the screen. */
+function AmbulancePreview() {
+  const patient = usePatientLink();
+  const [ref, visible] = useOnScreen();
+  const { fleet, error } = usePublicFleet(visible);
+  const driving = fleet?.units.filter((u) => u.speed_kmh > 0).length;
+  return (
+    <section ref={ref} id="ambulance" aria-labelledby="ambulance-title" className="dark relative min-h-[430px] overflow-hidden rounded-2xl border border-sc-border bg-sc-surface text-sc-text shadow-clinical">
+      {fleet?.reference && (
+        <Suspense fallback={null}>
+          <DemoFleetMap fleet={fleet} reference={fleet.reference} quiet label={false} card={false} className="absolute inset-0" heightClass="h-full" />
+        </Suspense>
+      )}
+      <div className="pointer-events-none absolute inset-x-0 top-0 z-[500] bg-gradient-to-b from-sc-night via-sc-night/90 to-transparent px-5 pb-14 pt-5">
+        <p className="flex items-center gap-2.5 text-sm font-bold">
+          <span className="relative flex h-3 w-3">
+            <span className="sc-radar-ring absolute inset-0 rounded-full bg-red-500" />
+            <span className="relative h-3 w-3 rounded-full bg-red-500" />
+          </span>
+          Live <DemoTag show />
+        </p>
+        <h2 id="ambulance-title" className="mt-1 text-xl font-bold tracking-tight">
+          Ambulance Tracking
+        </h2>
+        <p className="mt-0.5 text-sm text-sc-muted">
+          {error && !fleet ? "The live map does not answer right now." : fleet ? `${fleet.units.length} simulated ambulances, ${driving} of them driving now` : "Loading the live map..."}
+        </p>
+        <Link {...patient("ambulance", "demo")} className={`pointer-events-auto mt-3 ${outlineButton}`}>
+          View Live Map <ArrowRight className="h-4 w-4" />
+        </Link>
       </div>
-      <Link to="/hospitals" className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-sc-primary hover:underline">
-        See all places <ArrowRight className="h-4 w-4" />
-      </Link>
     </section>
   );
 }
 
 export function LandingPage() {
-  const { user } = useAuth();
   const navigate = useNavigate();
-  const [query, setQuery] = useState("");
-  const [selected, setSelected] = useState(null);
-  const { data: directory } = useApiResource("/maps/directory", { select: (r) => (r.imported ? r : null) });
-  const fleet = useApiResource("/emergency/fleet/public");
-  const ambulances = useMemo(() => (fleet.data?.ambulances || []).filter((a) => a.is_simulated), [fleet.data]);
+  const { hash, key } = useLocation();
+  const patient = usePatientLink();
+  const [filter, setFilter] = useState(0);
+  const [around, setAround] = useState("university");
+  const directory = useApiResource("/maps/directory", { select: (r) => (r.imported ? r : null) });
+  const { coords, status, errorMessage, refreshLocation } = useUserLocation({ autoDetect: false, watch: false });
+  const centre = directory.data?.centre;
+  const origin = around === "me" && coords ? coords : centre && { lat: centre.latitude, lng: centre.longitude };
+  const hospitals = useApiResource(
+    origin ? `/maps/hospitals/nearby?lat=${origin.lat}&lng=${origin.lng}&radius_km=10&facility_category=hospital&include_mock=false&include_overpass=false` : null,
+    { select: (r) => r.hospitals || [] }
+  );
+  const doctors = useApiResource("/doctors", { select: (r) => r.doctors || [] });
 
+  // Verified doctors first, then the newest entries.
+  const shownDoctors = useMemo(() => [...(doctors.data || [])].sort((a, b) => Number(Boolean(b.is_verified)) - Number(Boolean(a.is_verified)) || String(b.id).localeCompare(String(a.id))).slice(0, 4), [doctors.data]);
+  const word = FILTERS[filter][1];
+  const shownHospitals = (hospitals.data || []).filter((h) => !word || (word === "24x7" ? h.emergency_status === "24x7" : h.specialties?.some((s) => s.toLowerCase().includes(word)))).slice(0, 4);
+  const suggest = useCallback((text) => careSuggestions(text, { hospitals: hospitals.data || [], doctors: doctors.data || [], patient }), [hospitals.data, doctors.data, patient]);
+
+  // "/#doctors" and the like, from any page.
   useEffect(() => {
-    if (ambulances.length > 0) setSelected((s) => s || ambulances[0]);
-  }, [ambulances]);
+    if (hash) document.getElementById(hash.slice(1))?.scrollIntoView();
+  }, [hash, key]);
 
-  const hospitalCount = directory?.categories.find((c) => c.key === "hospital")?.count;
+  const count = directory.data?.categories.find((c) => c.key === "hospital")?.count;
+  const wrap = "mx-auto max-w-7xl px-4 sm:px-6";
 
   return (
-    <div className="min-h-screen bg-sc-bg text-sc-text">
+    <div className="sc-page min-h-screen text-sc-text">
       <PublicHeader />
-
       <main>
-        <section className="mx-auto grid max-w-7xl gap-10 px-4 py-10 sm:px-6 lg:grid-cols-12 lg:items-center lg:py-16">
-          <div className="space-y-6 lg:col-span-7">
-            <h1 className="max-w-2xl text-4xl font-extrabold leading-[1.1] tracking-tight sm:text-5xl">Find care near you and keep your health records together</h1>
-            <p className="max-w-xl text-base text-sc-muted">
-              {directory
-                ? `${directory.total} real hospitals, clinics, labs and pharmacies within ${directory.radius_km} km of Sapthagiri College, with phone numbers, maps and sources.`
-                : "Search hospitals, book doctors and lab tests, and share reports only with the people you choose."}
-            </p>
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                navigate(query.trim() ? `/hospitals?q=${encodeURIComponent(query.trim())}` : "/hospitals");
-              }}
-              className="flex max-w-xl gap-2 rounded-2xl border border-sc-border bg-sc-surface p-2 shadow-clinical focus-within:border-sc-primary"
-            >
-              <label className="flex min-w-0 flex-1 items-center gap-2.5 px-3">
-                <Search className="h-5 w-5 shrink-0 text-sc-muted" />
-                <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Hospital, speciality or treatment" placeholder="Hospital, speciality or treatment" className="h-11 w-full min-w-0 bg-transparent text-sm outline-none" />
-              </label>
-              <button type="submit" className="rounded-xl bg-sc-primary px-5 text-sm font-semibold text-white hover:bg-sc-primary-hover">
-                Search
-              </button>
-            </form>
-            <div className="flex max-w-xl flex-wrap items-center gap-x-5 gap-y-3 rounded-2xl bg-sc-danger px-5 py-4 text-white">
-              <p className="flex-1 text-sm font-semibold">In danger? Call now. SMARTCARE cannot send help by itself.</p>
-              <div className="flex gap-2">
-                {["112", "108"].map((n) => (
-                  <a key={n} href={`tel:${n}`} className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-bold text-red-700">
-                    <Phone className="h-4 w-4" /> {n}
-                  </a>
-                ))}
-              </div>
-            </div>
-          </div>
-          <div className="lg:col-span-5">
-            {directory ? (
-              <NearestEmergency centre={directory.centre} />
-            ) : (
-              <section className="rounded-3xl border border-sc-border bg-sc-surface p-6 shadow-clinical-lg">
-                <h2 className="text-lg font-bold">Start with a search</h2>
-                <p className="mt-1 text-sm text-sc-muted">Allow your location on the next page to see the places closest to you.</p>
-                <Link to="/hospitals" className="mt-4 inline-flex rounded-xl bg-sc-primary px-5 py-2.5 text-sm font-semibold text-white hover:bg-sc-primary-hover">
-                  Find hospitals
+        <PhotoBand size="hero">
+          <div className={`${wrap} pb-16 pt-10 sm:pb-20 sm:pt-14 lg:pb-24 lg:pt-16`}>
+            <div className="max-w-[35rem]">
+              <h1 className="text-[2.6rem] font-extrabold leading-[1.06] tracking-tight sm:text-6xl lg:text-[4rem]">
+                Your Health,
+                <br />
+                Our <span className="bg-gradient-to-r from-blue-300 to-blue-500 bg-clip-text text-transparent">Priority</span>
+              </h1>
+              <p className="mt-4 max-w-md text-base text-slate-300 sm:text-lg">Find hospitals, book appointments, track ambulances and manage your health, all in one place.</p>
+              <SearchBox
+                className="mt-6"
+                placeholder="Search hospitals, doctors or specialities"
+                suggest={suggest}
+                onPick={(link) => navigate(link.to, { state: link.state })}
+                onSearch={(text) => navigate(text ? `/hospitals?q=${encodeURIComponent(text)}` : "/hospitals")}
+              />
+              <div className="mt-3.5 flex flex-wrap gap-2">
+                <PlaceChip
+                  around={around}
+                  status={status}
+                  onUniversity={() => setAround("university")}
+                  onMe={() => {
+                    setAround("me");
+                    refreshLocation();
+                  }}
+                />
+                <Link to="/hospitals" className={chip}>
+                  Hospitals
                 </Link>
-              </section>
-            )}
-          </div>
-        </section>
-
-        {directory && (
-          <section aria-label="What the directory holds" className="border-y border-sc-border bg-sc-surface">
-            <dl className="mx-auto grid max-w-7xl grid-cols-2 gap-y-6 px-4 py-7 sm:px-6 md:grid-cols-4">
-              {[
-                [hospitalCount, "hospitals"],
-                [directory.emergency_24x7, "state 24-hour emergency care"],
-                [directory.within_3_km, "places within 3 km of the college"],
-                [directory.ambulance_operators, "ambulance services to call"],
-              ].map(([n, label]) => (
-                <div key={label}>
-                  <dd className="text-3xl font-extrabold tabular-nums">{n}</dd>
-                  <dt className="text-sm text-sc-muted">{label}</dt>
-                </div>
-              ))}
-            </dl>
-          </section>
-        )}
-
-        <section className="mx-auto max-w-7xl px-4 py-14 sm:px-6">
-          <h2 className="text-2xl font-extrabold tracking-tight sm:text-3xl">What you can do here</h2>
-          <div className="mt-7 grid gap-x-8 gap-y-7 sm:grid-cols-2 lg:grid-cols-3">
-            {FEATURES.map(([Icon, title, text]) => (
-              <div key={title} className="flex gap-4">
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-sc-primary/10 text-sc-primary">
-                  <Icon className="h-5 w-5" />
-                </span>
-                <div>
-                  <h3 className="text-base font-bold">{title}</h3>
-                  <p className="mt-1 text-sm text-sc-muted">{text}</p>
-                </div>
+                <a href="#doctors" className={chip}>
+                  Doctors
+                </a>
+                <a href="#ambulance" className={chip}>
+                  Ambulance
+                </a>
               </div>
+              {around === "me" && errorMessage && (
+                <p role="status" className="mt-3 text-sm text-amber-200">
+                  {errorMessage} Distances are shown from the university.
+                </p>
+              )}
+            </div>
+            <BetterCare className="absolute right-[max(1.5rem,calc((100vw-80rem)/2+1.5rem))] top-7 hidden lg:flex" />
+          </div>
+        </PhotoBand>
+
+        <div className={`${wrap} relative z-10 -mt-9 sm:-mt-11`}>
+          <EmergencyStrip />
+        </div>
+
+        <section id="hospitals" className={`${wrap} pt-12`}>
+          <SectionHead
+            eyebrow="Discover Hospitals"
+            title="Find the Best"
+            accent="Hospitals Near You"
+            text={count ? `${count} real hospitals within ${directory.data.radius_km} km, nearest first. Details come from public sources; nobody has rated them here yet.` : "Real hospitals, nearest first."}
+            action={
+              <Link to="/hospitals" className={outlineButton}>
+                View All Hospitals <ArrowRight className="h-4 w-4" />
+              </Link>
+            }
+          />
+          <div role="group" aria-label="Show" className="sc-swipe -mx-4 mt-5 flex gap-2 overflow-x-auto px-4 pb-1 text-xs font-semibold sm:mx-0 sm:flex-wrap sm:px-0">
+            {FILTERS.map(([label], i) => (
+              <button key={label} type="button" aria-pressed={filter === i} onClick={() => setFilter(i)} className={`shrink-0 rounded-full px-4 py-2 ${filter === i ? "bg-sc-primary text-white" : "border border-sc-border bg-sc-surface text-sc-muted hover:text-sc-text"}`}>
+                {label}
+              </button>
             ))}
           </div>
-        </section>
-
-        <section className="mx-auto max-w-7xl px-4 pb-14 sm:px-6">
-          <div className="grid gap-5 rounded-3xl border border-sc-border bg-sc-surface p-4 shadow-clinical sm:p-6 lg:grid-cols-12">
-            <div className="flex flex-col gap-4 lg:col-span-4">
-              <span className="self-start rounded-full bg-amber-500/15 px-3 py-1 text-xs font-bold text-sc-warning">Demonstration</span>
-              <h2 className="text-2xl font-extrabold tracking-tight">How ambulance tracking looks</h2>
-              <p className="text-sm text-sc-muted">The vehicles on this map are simulated. They are not real ambulances, and none of them can be sent to you.</p>
-              <SectionState loading={fleet.loading} error={fleet.error} onRetry={fleet.reload} isEmpty={!ambulances.length} emptyText="No vehicle to show.">
-                {selected && (
-                  <div className="rounded-2xl bg-sc-elevated p-4 text-sm">
-                    <p className="font-bold">{selected.vehicle_number}</p>
-                    <p className="text-xs text-sc-muted">{[selected.ambulance_type, selected.station_area].filter(Boolean).join(", ")}</p>
-                    <p className="mt-2 text-xs font-semibold">
-                      Simulated vehicle{selected.is_available ? ", free" : ", on a trip"}
-                    </p>
-                  </div>
-                )}
-              </SectionState>
-              <Link to={user ? homeRouteFor(user) : "/login"} className="inline-flex items-center gap-1.5 text-sm font-semibold text-sc-primary hover:underline">
-                {user ? "Open my dashboard" : "Sign in to try it"} <ArrowRight className="h-4 w-4" />
-              </Link>
-            </div>
-            <div className="lg:col-span-8">
-              <LiveAmbulanceMap ambulances={ambulances} heightClass="h-[320px] sm:h-[400px]" onSelectAmbulance={setSelected} />
-            </div>
+          <div className="mt-4">
+            <SectionState
+              loading={(directory.loading || hospitals.loading) && !hospitals.data}
+              error={directory.error || hospitals.error}
+              onRetry={directory.error ? directory.reload : hospitals.reload}
+              isEmpty={shownHospitals.length === 0}
+              emptyText={around === "me" ? "Our list covers the area around the university in Bengaluru. Open all hospitals to search around you." : "No hospital in the list matches this."}
+            >
+              <div className={cardRow}>
+                {shownHospitals.map((h) => (
+                  <HospitalCard key={h.id} hospital={h} />
+                ))}
+              </div>
+            </SectionState>
           </div>
         </section>
 
-        <section className="bg-[#111827] text-white">
-          <div className="mx-auto grid max-w-7xl gap-8 px-4 py-14 sm:px-6 lg:grid-cols-12">
-            <div className="lg:col-span-4">
-              <Stethoscope className="h-8 w-8 text-blue-400" />
-              <h2 className="mt-3 text-2xl font-extrabold tracking-tight sm:text-3xl">For people who give care</h2>
-              <p className="mt-2 text-sm text-slate-300">Accounts for doctors, hospitals, labs, pharmacies and drivers are checked by the administrator before patients see them.</p>
-              <Link to="/register" className="mt-5 inline-flex rounded-xl bg-sc-primary px-5 py-3 text-sm font-semibold text-white hover:bg-sc-primary-hover">
-                Create an account
-              </Link>
-            </div>
-            <dl className="grid gap-x-8 gap-y-6 sm:grid-cols-2 lg:col-span-8">
-              {ROLES.map(([title, text]) => (
-                <div key={title} className="border-t border-white/15 pt-4">
-                  <dt className="text-base font-bold">{title}</dt>
-                  <dd className="mt-1 text-sm text-slate-300">{text}</dd>
+        <div className={`${wrap} grid gap-x-8 gap-y-12 pt-14 lg:grid-cols-[1.75fr_1fr]`}>
+          <section id="doctors">
+            <SectionHead
+              eyebrow="Our Doctors"
+              title="Expert Care,"
+              accent="Always Near You"
+              text="Choose a doctor, pick a free time and follow the visit in your dashboard."
+              action={
+                <Link {...patient("doctors")} className={outlineButton}>
+                  View All Doctors <ArrowRight className="h-4 w-4" />
+                </Link>
+              }
+            />
+            <div className="mt-5">
+              <SectionState loading={doctors.loading} error={doctors.error} onRetry={doctors.reload} isEmpty={shownDoctors.length === 0} emptyText="No doctor can be booked yet.">
+                <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4">
+                  {shownDoctors.map((d) => (
+                    <DoctorCard key={d.id} doctor={d} />
+                  ))}
                 </div>
+                {shownDoctors.some((d) => d.is_simulated) && <p className="mt-3 text-xs text-sc-muted">Demo doctors are fictional and drawn. The booking itself works, with a test payment.</p>}
+              </SectionState>
+            </div>
+          </section>
+          <AmbulancePreview />
+        </div>
+
+        <section className={`${wrap} pt-14`}>
+          <SectionHead eyebrow="Our Services" title="Complete" accent="Healthcare Solutions" />
+          <ServiceTiles className="mt-5" />
+          <p className="mt-4 flex flex-wrap items-center gap-2 text-xs">
+            <span className="text-sc-muted">Also here:</span>
+            {MORE.map(([label, tab]) => (
+              <Link key={tab} {...patient(tab)} className="rounded-full border border-sc-border px-3.5 py-1.5 font-medium hover:border-sc-primary/60 hover:bg-sc-elevated">
+                {label}
+              </Link>
+            ))}
+          </p>
+        </section>
+
+        <div id="records" className={`${wrap} pt-12`}>
+          <RecordsBanner />
+        </div>
+
+        <section className={`${wrap} pb-14 pt-10`}>
+          <div className="flex flex-col gap-4 rounded-2xl border border-sc-border bg-sc-surface p-5 shadow-clinical lg:flex-row lg:items-center lg:justify-between">
+            <div>
+              <h2 className="text-base font-bold">Do you work in healthcare?</h2>
+              <p className="text-sm text-sc-muted">Your account is checked by the administrator before patients see you.</p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {PROVIDERS.map(([label, role]) => (
+                <Link key={role} to={`/register?role=${role}`} className={outlineButton}>
+                  {label}
+                </Link>
               ))}
-            </dl>
+            </div>
           </div>
         </section>
       </main>
-
-      <footer className="bg-sc-surface py-8 text-xs text-sc-muted">
-        <div className="mx-auto flex max-w-7xl flex-col justify-between gap-4 px-4 sm:flex-row sm:items-center sm:px-6">
-          <div className="flex items-center gap-2.5">
-            <BrandMark className="h-7 w-7" />
-            <span className="font-bold text-sc-text">SMARTCARE</span>
-          </div>
-          <p className="max-w-xl">
-            A student prototype, not an emergency service.
-            {directory && (
-              <>
-                {" "}
-                Place data:{" "}
-                {directory.attribution.map((a, i) => (
-                  <React.Fragment key={a.url}>
-                    {i > 0 && ", "}
-                    <a href={a.url} target="_blank" rel="noreferrer" className="underline hover:text-sc-text">
-                      {a.name}
-                    </a>
-                  </React.Fragment>
-                ))}
-                .
-              </>
-            )}
-          </p>
-        </div>
-      </footer>
+      <PublicFooter />
     </div>
   );
 }

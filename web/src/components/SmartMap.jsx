@@ -305,7 +305,7 @@ export function SmartMap({
           <button
             type="button"
             onClick={onLocateMe}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-sc-border bg-sc-surface/95 px-3 py-1.5 text-[12px] font-bold text-sc-primary shadow-sm backdrop-blur-md hover:bg-sc-surface"
+            className="inline-flex items-center gap-1.5 rounded-full border border-sc-border bg-sc-surface/95 px-3 py-1.5 text-[12px] font-bold text-sc-primary shadow-sm backdrop-blur-md hover:bg-sc-surface"
           >
             <Crosshair className="h-3.5 w-3.5" /> My location
           </button>
@@ -314,7 +314,7 @@ export function SmartMap({
           <button
             type="button"
             onClick={handleSearchAreaClick}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-sc-border bg-sc-surface/95 px-3 py-1.5 text-[12px] font-semibold text-sc-text shadow-sm backdrop-blur-md hover:border-sc-primary"
+            className="inline-flex items-center gap-1.5 rounded-full border border-sc-border bg-sc-surface/95 px-3 py-1.5 text-[12px] font-semibold text-sc-text shadow-sm backdrop-blur-md hover:border-sc-primary"
           >
             <Search className="h-3 w-3 text-sc-primary" /> Search this area
           </button>
@@ -327,7 +327,7 @@ export function SmartMap({
           <button
             type="button"
             onClick={onFindNearby}
-            className="inline-flex items-center gap-1 rounded-xl border border-sc-border bg-sc-surface/95 px-2.5 py-1.5 text-[12px] font-bold text-sc-text shadow-sm backdrop-blur-md hover:border-sc-primary"
+            className="inline-flex items-center gap-1 rounded-full border border-sc-border bg-sc-surface/95 px-2.5 py-1.5 text-[12px] font-bold text-sc-text shadow-sm backdrop-blur-md hover:border-sc-primary"
           >
             Nearby Hospitals
           </button>
@@ -336,7 +336,7 @@ export function SmartMap({
           <button
             type="button"
             onClick={onResetToCurrentLocation}
-            className="inline-flex items-center gap-1 rounded-xl border border-sc-border bg-sc-surface/95 px-2.5 py-1.5 text-[12px] font-semibold text-sc-muted shadow-sm backdrop-blur-md hover:text-sc-text"
+            className="inline-flex items-center gap-1 rounded-full border border-sc-border bg-sc-surface/95 px-2.5 py-1.5 text-[12px] font-semibold text-sc-muted shadow-sm backdrop-blur-md hover:text-sc-text"
           >
             <RotateCcw className="h-3 w-3" /> Reset to Current Location
           </button>

@@ -20,6 +20,7 @@ import {
   Users,
 } from "lucide-react";
 import { GoogleMap } from "../components/GoogleMap";
+import { PublicFooter } from "../components/PublicFooter";
 import { PublicHeader } from "../components/PublicHeader";
 import { SmartMap } from "../components/SmartMap";
 import { ActionMessage, SectionState } from "../components/StatusViews";
@@ -229,7 +230,7 @@ function HoursEditor({ hospital, onSaved }) {
         </div>
       )}
       <ActionMessage message={msg} onClose={() => setMsg(null)} />
-      <button type="submit" disabled={busy} className="rounded-xl bg-sc-primary px-4 py-2 font-bold text-white disabled:opacity-60">
+      <button type="submit" disabled={busy} className="rounded-full bg-sc-primary px-4 py-2 font-bold text-white disabled:opacity-60">
         {busy ? "Saving..." : "Save details"}
       </button>
     </form>
@@ -386,10 +387,10 @@ export function HospitalProfilePage() {
   const canBook = !user || user.role === "patient";
 
   return (
-    <div className="min-h-screen bg-sc-bg text-sc-text">
+    <div className="sc-page flex min-h-screen flex-col text-sc-text">
       <PublicHeader />
 
-      <main className="mx-auto max-w-7xl space-y-5 px-4 py-6 sm:px-6">
+      <main className="w-full flex-1 mx-auto max-w-7xl space-y-5 px-4 py-6 sm:px-6">
         <Link to="/hospitals" className="inline-flex items-center gap-1.5 text-xs font-semibold text-sc-muted hover:text-sc-text">
           <ArrowLeft className="h-3.5 w-3.5" /> Back to hospital search
         </Link>
@@ -478,7 +479,7 @@ export function HospitalProfilePage() {
                     <button
                       type="button"
                       onClick={() => startBooking(bookableDoctors[0])}
-                      className="inline-flex items-center gap-2 rounded-xl bg-sc-primary px-4 py-2.5 text-xs font-bold text-white hover:bg-sc-primary-hover"
+                      className="inline-flex items-center gap-2 rounded-full bg-sc-primary px-4 py-2.5 text-xs font-bold text-white hover:bg-sc-primary-hover"
                     >
                       <CalendarCheck className="h-4 w-4" /> {h.is_simulated ? "Book demo appointment" : "Book appointment"}
                     </button>
@@ -488,7 +489,7 @@ export function HospitalProfilePage() {
                     </span>
                   )}
                   {data.actions?.ambulance?.available ? (
-                    <Link to="/dashboard/patient" className="inline-flex items-center gap-2 rounded-xl bg-sc-danger px-4 py-2.5 text-xs font-bold text-white">
+                    <Link to="/dashboard/patient" className="inline-flex items-center gap-2 rounded-full bg-sc-danger px-4 py-2.5 text-xs font-bold text-white">
                       <Ambulance className="h-4 w-4" /> Book ambulance
                     </Link>
                   ) : (
@@ -497,12 +498,12 @@ export function HospitalProfilePage() {
                     </span>
                   )}
                   {loc.google_directions_url && (
-                    <a href={loc.google_directions_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-xl border border-sc-border bg-sc-elevated px-4 py-2.5 text-xs font-bold">
+                    <a href={loc.google_directions_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-full border border-sc-border bg-sc-elevated px-4 py-2.5 text-xs font-bold">
                       <Navigation className="h-4 w-4" /> Directions
                     </a>
                   )}
                   {managed && (
-                    <button type="button" onClick={() => setEditing((v) => !v)} className="rounded-xl border border-sc-primary px-4 py-2.5 text-xs font-bold text-sc-primary">
+                    <button type="button" onClick={() => setEditing((v) => !v)} className="rounded-full border border-sc-primary px-4 py-2.5 text-xs font-bold text-sc-primary">
                       {editing ? "Close editor" : "Edit hospital details"}
                     </button>
                   )}
@@ -532,7 +533,7 @@ export function HospitalProfilePage() {
                     role="tab"
                     aria-selected={tab === t}
                     onClick={() => setTab(t)}
-                    className={`rounded-xl px-3.5 py-2 text-xs font-bold ${tab === t ? "bg-sc-primary text-white" : "border border-sc-border bg-sc-surface text-sc-muted hover:text-sc-text"}`}
+                    className={`rounded-full px-3.5 py-2 text-xs font-bold ${tab === t ? "bg-sc-primary text-white" : "border border-sc-border bg-sc-surface text-sc-muted hover:text-sc-text"}`}
                   >
                     {cap(t)}
                     {t === "doctors" && ` (${data.doctors?.length || 0})`}
@@ -661,7 +662,7 @@ export function HospitalProfilePage() {
                               {bookingDoc.online_enabled && <option value="online">Online video</option>}
                             </select>
                           </label>
-                          <button type="submit" disabled={apptBusy} className="self-end rounded-xl bg-sc-primary px-4 py-2 font-bold text-white disabled:opacity-60">
+                          <button type="submit" disabled={apptBusy} className="self-end rounded-full bg-sc-primary px-4 py-2 font-bold text-white disabled:opacity-60">
                             {apptBusy ? "Booking..." : doctorFee(bookingDoc) > 0 ? `Confirm (Rs. ${doctorFee(bookingDoc)})` : "Confirm"}
                           </button>
                         </div>
@@ -689,7 +690,7 @@ export function HospitalProfilePage() {
                             <a href={doc.source_url} target="_blank" rel="noreferrer" className="block break-all text-sc-primary underline">Source profile</a>
                           )}
                           {doc.is_bookable && canBook && (
-                            <button type="button" onClick={() => startBooking(doc)} className="mt-1 rounded-lg bg-sc-primary px-2.5 py-1 text-[12px] font-bold text-white">
+                            <button type="button" onClick={() => startBooking(doc)} className="mt-1 rounded-full bg-sc-primary px-2.5 py-1 text-[12px] font-bold text-white">
                               Book
                             </button>
                           )}
@@ -799,15 +800,15 @@ export function HospitalProfilePage() {
                       )}
                       <div className="flex flex-wrap gap-2">
                         {loc.latitude != null && (
-                          <button type="button" onClick={() => computeRoute(travelMode)} className="rounded-xl bg-sc-secondary px-3.5 py-2 text-xs font-bold text-white">
+                          <button type="button" onClick={() => computeRoute(travelMode)} className="rounded-full bg-sc-secondary px-3.5 py-2 text-xs font-bold text-white">
                             Route & travel time from me
                           </button>
                         )}
                         {loc.google_directions_url && (
-                          <a href={loc.google_directions_url} target="_blank" rel="noreferrer" className="rounded-xl bg-sc-primary px-3.5 py-2 text-xs font-bold text-white">Google Maps directions</a>
+                          <a href={loc.google_directions_url} target="_blank" rel="noreferrer" className="rounded-full bg-sc-primary px-3.5 py-2 text-xs font-bold text-white">Google Maps directions</a>
                         )}
                         {loc.osm_map_url && (
-                          <a href={routeInfo?.osm_directions_url || loc.osm_map_url} target="_blank" rel="noreferrer" className="rounded-xl border border-sc-border bg-sc-elevated px-3.5 py-2 text-xs font-bold">OpenStreetMap</a>
+                          <a href={routeInfo?.osm_directions_url || loc.osm_map_url} target="_blank" rel="noreferrer" className="rounded-full border border-sc-border bg-sc-elevated px-3.5 py-2 text-xs font-bold">OpenStreetMap</a>
                         )}
                       </div>
                       <ActionMessage message={routeMsg} onClose={() => setRouteMsg(null)} />
@@ -859,6 +860,7 @@ export function HospitalProfilePage() {
           )}
         </SectionState>
       </main>
+      <PublicFooter />
     </div>
   );
 }

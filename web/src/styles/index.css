@@ -11,19 +11,19 @@
   --sc-primary-text-rgb: 29 78 216; /* a little darker, so small blue text is easy to read on tinted boxes */
   --sc-secondary-rgb: 139 92 246; /* #8B5CF6 */
   --sc-secondary-text-rgb: 109 63 224;
-  --sc-bg-rgb: 243 245 249; /* #F3F5F9 */
+  --sc-accent-rgb: 37 99 235; /* the blue words in headings */
+  --sc-bg-rgb: 240 244 251; /* #F0F4FB */
   --sc-surface-rgb: 255 255 255;
-  --sc-elevated-rgb: 243 245 249;
-  --sc-text-rgb: 17 24 39; /* #111827 */
-  --sc-muted-rgb: 75 85 99;
-  --sc-border-rgb: 226 231 240;
+  --sc-elevated-rgb: 237 242 251;
+  --sc-text-rgb: 12 22 45; /* #0C162D */
+  --sc-muted-rgb: 72 85 110;
+  --sc-border-rgb: 208 219 239;
   --sc-danger-rgb: 220 38 38; /* #DC2626 */
   --sc-danger-text-rgb: 200 30 30;
   --sc-warning-rgb: 217 119 6;
   --sc-warning-text-rgb: 154 75 6;
   --sc-success-rgb: 22 163 106; /* #16A36A */
   --sc-success-text-rgb: 11 115 72;
-  --sc-nav-rgb: 13 18 30;
   --sc-chart-1: #2563eb;
   --sc-chart-2: #16a36a;
   --sc-chart-3: #8b5cf6;
@@ -36,26 +36,28 @@
   --sc-primary-text-rgb: 130 177 255;
   --sc-secondary-rgb: 139 92 246;
   --sc-secondary-text-rgb: 188 166 255;
-  --sc-bg-rgb: 12 15 20; /* deep charcoal */
-  --sc-surface-rgb: 19 27 43; /* dark navy cards */
-  --sc-elevated-rgb: 28 38 58;
-  --sc-text-rgb: 243 246 251;
-  --sc-muted-rgb: 164 176 196;
-  --sc-border-rgb: 40 52 74;
+  --sc-accent-rgb: 148 180 255;
+  --sc-bg-rgb: 5 11 24; /* #050B18, the night sky of the home page */
+  --sc-surface-rgb: 12 21 41; /* #0C1529, cards */
+  --sc-elevated-rgb: 21 33 60; /* #15213C */
+  --sc-text-rgb: 244 247 255;
+  --sc-muted-rgb: 164 179 209;
+  --sc-border-rgb: 33 50 88; /* thin blue outlines */
   --sc-danger-rgb: 220 38 38;
   --sc-danger-text-rgb: 255 143 143;
   --sc-warning-rgb: 245 158 11;
   --sc-warning-text-rgb: 251 191 90;
   --sc-success-rgb: 22 163 106;
   --sc-success-text-rgb: 88 214 158;
-  --sc-nav-rgb: 9 12 18;
   --sc-chart-1: #3b82f6;
   --sc-chart-2: #16a36a;
   --sc-chart-3: #8b5cf6;
   color-scheme: dark;
 }
 
-:root {
+/* Also on .dark itself: a picture band stays dark inside a light page. */
+:root,
+.dark {
   --sc-primary: rgb(var(--sc-primary-rgb));
   --sc-primary-hover: rgb(var(--sc-primary-hover-rgb));
   --sc-secondary: rgb(var(--sc-secondary-rgb));
@@ -83,6 +85,29 @@ body {
   font-feature-settings: "cv11", "ss03";
   background-color: var(--sc-bg);
   color: var(--sc-text-primary);
+}
+
+/* A quiet blue light at the top of every page, as on the home page. */
+.sc-page {
+  background-color: var(--sc-bg);
+  background-image: radial-gradient(1100px 520px at 78% -8%, rgb(37 99 235 / 0.1), transparent 70%);
+  background-repeat: no-repeat;
+}
+
+.dark .sc-page {
+  background-image: radial-gradient(1100px 560px at 78% -8%, rgb(37 99 235 / 0.2), transparent 70%);
+}
+
+/* Cards: a thin outline and a little more light at the top edge. */
+.dark .shadow-clinical,
+.dark .shadow-clinical-lg {
+  background-image: linear-gradient(180deg, rgb(64 110 214 / 0.12), rgb(64 110 214 / 0.02) 46%, transparent);
+}
+
+/* Main buttons: the electric blue of the home page. */
+:is(button, a).bg-sc-primary:not(:disabled) {
+  background-image: linear-gradient(180deg, rgb(255 255 255 / 0.09), rgb(255 255 255 / 0) 60%);
+  box-shadow: 0 8px 22px -12px rgb(37 99 235 / 0.9), inset 0 1px 0 rgb(255 255 255 / 0.18);
 }
 
 h1,
@@ -128,20 +153,20 @@ a {
   }
 }
 
-/* The navy side panel scrolls on its own, with a quiet scrollbar. */
+/* The side panel scrolls on its own, with a quiet scrollbar. */
 .sc-nav-scroll::-webkit-scrollbar {
   width: 5px;
 }
 
 .sc-nav-scroll::-webkit-scrollbar-thumb {
-  background: rgb(255 255 255 / 0.18);
+  background: rgb(var(--sc-border-rgb));
   border-radius: 99px;
 }
 
 @supports not selector(::-webkit-scrollbar) {
   .sc-nav-scroll {
     scrollbar-width: thin;
-    scrollbar-color: rgb(255 255 255 / 0.18) transparent;
+    scrollbar-color: rgb(var(--sc-border-rgb)) transparent;
   }
 }
 
@@ -151,9 +176,19 @@ a {
   background: var(--sc-surface-elevated) !important;
 }
 
-/* Dark theme: the normal OpenStreetMap pictures, darkened here instead of loaded from another company. */
-.leaflet-layer.sc-dark-tiles {
-  filter: invert(1) hue-rotate(180deg) brightness(1.08) contrast(0.88) saturate(0.65);
+/* Dark theme: the normal OpenStreetMap pictures, turned navy blue here instead of loaded from another company. */
+.leaflet-layer.sc-dark-tiles,
+.dark .sc-place {
+  filter: invert(1) grayscale(1) sepia(1) hue-rotate(186deg) saturate(2.6) brightness(0.86) contrast(0.95);
+}
+
+/* Rows to swipe on a phone, without a scroll bar. */
+.sc-swipe {
+  scrollbar-width: none;
+}
+
+.sc-swipe::-webkit-scrollbar {
+  display: none;
 }
 
 .leaflet-popup-content-wrapper,
@@ -162,6 +197,20 @@ a {
   color: var(--sc-text-primary) !important;
   border: 1px solid var(--sc-border);
   box-shadow: 0 12px 30px -8px rgba(15, 23, 42, 0.25) !important;
+}
+
+.leaflet-tooltip {
+  border: 1px solid var(--sc-border) !important;
+  border-radius: 99px !important;
+  background: var(--sc-surface) !important;
+  color: var(--sc-text-primary) !important;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 10px !important;
+}
+
+.leaflet-tooltip::before {
+  display: none;
 }
 
 .leaflet-bar {
@@ -225,5 +274,15 @@ a {
 @layer base {
   :where(.grid) > * {
     min-width: 0;
+  }
+
+  /* The browser's own "clear" cross does not fit the round search fields. */
+  input[type="search"]::-webkit-search-cancel-button {
+    display: none;
+  }
+
+  /* Sections that a link jumps to stay clear of the top bar. */
+  [id] {
+    scroll-margin-top: 5.5rem;
   }
 }

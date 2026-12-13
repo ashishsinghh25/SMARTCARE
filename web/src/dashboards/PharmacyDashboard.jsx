@@ -199,7 +199,7 @@ function OrderCard({ order: o, busy, run, checks }) {
           className="mt-3 flex flex-wrap gap-2"
         >
           <input required maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Reason (shown to the patient)" className="min-w-[200px] flex-1 rounded-xl border border-sc-border bg-sc-surface px-3 py-2" />
-          <button type="submit" disabled={busy} className="rounded-xl bg-sc-danger px-4 py-2 font-bold text-white disabled:opacity-60">
+          <button type="submit" disabled={busy} className="rounded-full bg-sc-danger px-4 py-2 font-bold text-white disabled:opacity-60">
             Decline order
           </button>
           <button type="button" onClick={() => setDeclining(false)} className={plainButton}>

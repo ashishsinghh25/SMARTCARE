@@ -30,7 +30,7 @@ function EmergencyHelp({ profile, gps, go }) {
   const contacts = (profile?.emergency_contacts || []).filter((c) => c?.phone);
   return (
     <div className="space-y-5">
-      <section className="rounded-3xl bg-sc-danger p-6 text-white sm:p-8">
+      <section className="rounded-2xl bg-sc-danger p-6 text-white sm:p-8">
         <h2 className="text-xl font-bold sm:text-2xl">In danger? Call now.</h2>
         <p className="mt-1 max-w-xl text-sm text-white">SMARTCARE is a student prototype and cannot send help by itself. These numbers are free and work day and night.</p>
         <div className="mt-5 grid gap-3 sm:max-w-xl sm:grid-cols-2">
@@ -92,7 +92,7 @@ function EmergencyHelp({ profile, gps, go }) {
           <button type="button" onClick={() => go("ambulance", "demo")} className={`py-3 ${plainButton}`}>
             Try it with demo ambulances
           </button>
-          <button type="button" onClick={() => go("ambulance", "real")} className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-sc-danger px-5 py-3 text-xs font-semibold text-white hover:bg-red-700">
+          <button type="button" onClick={() => go("ambulance", "real")} className="inline-flex shrink-0 items-center gap-2 rounded-full bg-sc-danger px-5 py-3 text-xs font-semibold text-white hover:bg-red-700">
             <Ambulance className="h-4 w-4" /> Book an ambulance
           </button>
         </div>
@@ -195,7 +195,7 @@ function StartDemo({ gps, pickup, setPickup, hospitals, fleet, lastTrip, onStart
             <Field label="Note for the crew (optional)">
               <input value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={300} placeholder="Example: second floor, patient is awake" className={inputClass} />
             </Field>
-            <button type="button" disabled={busy} onClick={() => start(null)} className="flex w-full items-center justify-center gap-2 rounded-xl bg-sc-danger py-3 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-60">
+            <button type="button" disabled={busy} onClick={() => start(null)} className="flex w-full items-center justify-center gap-2 rounded-full bg-sc-danger py-3 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-60">
               <Activity className="h-4 w-4" /> {busy ? "Starting..." : "Start the demonstration"}
             </button>
           </div>

@@ -378,7 +378,7 @@ export function LiveAmbulanceMap({
                 <button
                   type="button"
                   onClick={onLocateMe}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-sc-border bg-sc-surface/90 px-2.5 py-1.5 text-[12px] font-bold text-sc-primary shadow-sm backdrop-blur-md hover:bg-sc-surface"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-sc-border bg-sc-surface/90 px-2.5 py-1.5 text-[12px] font-bold text-sc-primary shadow-sm backdrop-blur-md hover:bg-sc-surface"
                 >
                   <Crosshair className="h-3 w-3" /> My location
                 </button>
@@ -387,7 +387,7 @@ export function LiveAmbulanceMap({
                 <button
                   type="button"
                   onClick={() => setFollowUnit((v) => !v)}
-                  className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-[12px] font-semibold shadow-sm backdrop-blur-md transition ${
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-[12px] font-semibold shadow-sm backdrop-blur-md transition ${
                     followUnit
                       ? "border-sc-primary bg-sc-primary text-white"
                       : "border-sc-border bg-sc-surface/90 text-sc-text hover:bg-sc-surface"
@@ -399,7 +399,7 @@ export function LiveAmbulanceMap({
               <button
                 type="button"
                 onClick={fitMapToContent}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-sc-border bg-sc-surface/90 px-2.5 py-1.5 text-[12px] font-semibold text-sc-text shadow-sm backdrop-blur-md hover:bg-sc-surface"
+                className="inline-flex items-center gap-1.5 rounded-full border border-sc-border bg-sc-surface/90 px-2.5 py-1.5 text-[12px] font-semibold text-sc-text shadow-sm backdrop-blur-md hover:bg-sc-surface"
               >
                 <LocateFixed className="h-3 w-3" /> Show all
               </button>

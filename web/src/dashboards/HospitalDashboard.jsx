@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { Ambulance, ArrowRight, BedDouble, BellRing, Building2, CalendarCheck, Crosshair, LayoutDashboard, Stethoscope, TicketCheck, UserCog, Users } from "lucide-react";
 import { AccountProfilePanel } from "../components/AccountProfilePanel";
+import { DoctorPicture } from "../components/Avatar";
 import { BarList, countByBucket, RangePicker, timeBuckets, TrendChart } from "../components/Charts";
 import { DashboardShell } from "../components/DashboardShell";
 import { currentPosition, DriverForm, ServiceForm, UnitList, VehicleForm } from "../components/Fleet";
@@ -283,14 +284,17 @@ function Team({ data, facility, facilityId, reload }) {
       <ActionMessage message={message} onClose={() => setMessage(null)} />
       <div className="grid items-start gap-5 xl:grid-cols-12">
         <div className="space-y-5 xl:col-span-7">
-          <Card title={`Doctors with an account (${accounts.length})`}>
+          <Card title={`Doctors patients can book (${accounts.length})`}>
             <ul className="space-y-2.5 text-xs">
               {accounts.map((d) => (
                 <li key={d.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-sc-elevated p-3">
-                  <span>
-                    <span className="block text-sm font-semibold">{d.full_name}</span>
-                    <span className="text-sc-muted">
-                      {[d.speciality, d.qualifications, `registration ${d.medical_registration_number || "not given"}`].filter(Boolean).join(", ")}
+                  <span className="flex items-center gap-3">
+                    <DoctorPicture id={d.id} name={d.full_name} className="h-11 w-11 text-sm" />
+                    <span>
+                      <span className="block text-sm font-semibold">{d.full_name}</span>
+                      <span className="text-sc-muted">
+                        {[d.speciality, d.qualifications, `registration ${d.medical_registration_number || "not given"}`].filter(Boolean).join(", ")}
+                      </span>
                     </span>
                   </span>
                   <span className="flex items-center gap-2">

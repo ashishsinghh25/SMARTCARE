@@ -27,7 +27,7 @@ function SmartcareHospitals({ hospitals, loaded, gps, go }) {
     <div className="grid gap-5 xl:grid-cols-12">
       <div className="space-y-4 xl:col-span-7">
         <div className="flex flex-wrap items-center gap-3">
-          <label className="flex h-11 min-w-[14rem] flex-1 items-center gap-2.5 rounded-xl border border-sc-border bg-sc-surface px-3.5 focus-within:border-sc-primary">
+          <label className="flex h-11 min-w-[14rem] flex-1 items-center gap-2.5 rounded-full border border-sc-border bg-sc-surface px-3.5 focus-within:border-sc-primary">
             <Search className="h-4 w-4 text-sc-muted" />
             <input type="search" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search hospitals" placeholder="Name, treatment or speciality" className="w-full bg-transparent text-sm outline-none" />
           </label>
@@ -73,11 +73,11 @@ function SmartcareHospitals({ hospitals, loaded, gps, go }) {
                   </div>
                 </dl>
                 <div className="mt-4 flex flex-wrap gap-2 text-xs font-semibold">
-                  <Link to={`/hospitals/${h.id}`} className="rounded-xl bg-sc-primary px-4 py-2.5 text-white hover:bg-sc-primary-hover">
+                  <Link to={`/hospitals/${h.id}`} className="rounded-full bg-sc-primary px-4 py-2.5 text-white hover:bg-sc-primary-hover">
                     View hospital
                   </Link>
                   {h.listed_doctors_count > 0 && (
-                    <button type="button" onClick={() => go("doctors", h.name)} className="rounded-xl border border-sc-border px-4 py-2.5 hover:bg-sc-elevated">
+                    <button type="button" onClick={() => go("doctors", h.name)} className="rounded-full border border-sc-border px-4 py-2.5 hover:bg-sc-elevated">
                       See doctors
                     </button>
                   )}

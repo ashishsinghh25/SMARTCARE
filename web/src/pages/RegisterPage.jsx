@@ -1,7 +1,9 @@
 import React, { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Ambulance, Building2, FlaskConical, Pill, Stethoscope, User, Users } from "lucide-react";
+import { PublicFooter } from "../components/PublicFooter";
 import { PublicHeader } from "../components/PublicHeader";
+import { SectionHead } from "../components/Sections";
 import { homeRouteFor, useAuth } from "../context/AuthContext";
 
 const ROLES = [
@@ -27,7 +29,10 @@ const input = "mt-1.5 h-11 w-full rounded-xl border border-sc-border bg-sc-eleva
 export function RegisterPage() {
   const { register } = useAuth();
   const navigate = useNavigate();
-  const [role, setRole] = useState("patient");
+  // "/register?role=doctor" opens the right form.
+  const [params, setParams] = useSearchParams();
+  const role = ROLES.some(([id]) => id === params.get("role")) ? params.get("role") : "patient";
+  const setRole = (id) => setParams({ role: id }, { replace: true });
   const [form, setForm] = useState({
     full_name: "",
     email: "",
@@ -74,10 +79,10 @@ export function RegisterPage() {
   };
 
   return (
-    <div className="min-h-screen bg-sc-bg text-sc-text">
+    <div className="sc-page flex min-h-screen flex-col text-sc-text">
       <PublicHeader />
-      <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
-        <h1 className="text-3xl font-extrabold tracking-tight">Create your account</h1>
+      <main className="w-full flex-1 mx-auto max-w-5xl px-4 py-8 sm:px-6">
+        <SectionHead as="h1" eyebrow="Join SMARTCARE" title="Create" accent="Your Account" />
         <p className="mt-1.5 text-sm text-sc-muted">
           Already have one?{" "}
           <Link to="/login" className="font-semibold text-sc-primary hover:underline">
@@ -110,7 +115,7 @@ export function RegisterPage() {
             </div>
           </fieldset>
 
-          <div className="space-y-5 self-start rounded-3xl border border-sc-border bg-sc-surface p-5 shadow-clinical sm:p-7 lg:col-span-7">
+          <div className="space-y-5 self-start rounded-2xl border border-sc-border bg-sc-surface p-5 shadow-clinical sm:p-7 lg:col-span-7">
             <div className="grid gap-4 sm:grid-cols-2">
               {field("full_name", "Full name", { required: true, autoComplete: "name" })}
               {field("phone", "Mobile number", { type: "tel", autoComplete: "tel", placeholder: "+91" })}
@@ -171,12 +176,13 @@ export function RegisterPage() {
 
             {CHECKED[role] && <p className="rounded-xl bg-sc-elevated px-4 py-3 text-sm text-sc-muted">{CHECKED[role]}</p>}
 
-            <button type="submit" disabled={loading} className="h-12 w-full rounded-xl bg-sc-primary text-sm font-semibold text-white hover:bg-sc-primary-hover disabled:opacity-60">
+            <button type="submit" disabled={loading} className="h-12 w-full rounded-full bg-sc-primary text-sm font-semibold text-white hover:bg-sc-primary-hover disabled:opacity-60">
               {loading ? "Creating your account..." : "Create account"}
             </button>
           </div>
         </form>
       </main>
+      <PublicFooter />
     </div>
   );
 }

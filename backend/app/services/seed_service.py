@@ -251,6 +251,46 @@ def _seed_doctor() -> int:
     return inserted
 
 
+# Four more fictional doctors of the demo hospital, so that choosing between specialities can be shown. They have
+# no account (the hospital answers their appointments), therefore no online visits, and no registration number.
+# (id, name, speciality, qualifications, years, fee, languages, days, times)
+DEMO_DOCTORS = [
+    ("doc-2", "Dr. Vivek Reddy", "General Medicine", "MBBS, MD (General Medicine)", 9, 400, ["English", "Hindi", "Telugu", "Kannada"], [0, 1, 2, 3, 4, 5], ["09:30", "10:00", "10:30", "11:00", "17:00", "17:30"]),
+    ("doc-3", "Dr. Aishwarya Nair", "Dermatology", "MBBS, MD (Dermatology)", 7, 600, ["English", "Malayalam", "Hindi"], [0, 1, 2, 3, 4, 5], ["10:00", "10:30", "11:00", "15:00", "15:30"]),
+    ("doc-4", "Dr. Rohan Mehta", "Neurology", "MBBS, DM (Neurology)", 12, 900, ["English", "Hindi", "Kannada"], [0, 1, 2, 3, 4, 5], ["11:00", "11:30", "12:00", "16:00"]),
+    ("doc-5", "Dr. Priya Sharma", "Cardiology", "MBBS, DM (Cardiology)", 11, 850, ["English", "Hindi"], [0, 1, 2, 3, 4, 5], ["09:00", "09:30", "10:00", "14:00", "14:30"]),
+]
+
+
+def _seed_more_doctors() -> int:
+    inserted = 0
+    for doc_id, name, speciality, qualifications, years, fee, languages, days, slots in DEMO_DOCTORS:
+        inserted += _ensure_doc(
+            "doctor_profiles",
+            doc_id,
+            {
+                "id": doc_id,
+                "user_id": None,
+                "hospital_id": "hosp-1",
+                "hospital_name": DEMO_HOSPITALS[1].doc_name,
+                "full_name": name,
+                "medical_registration_number": "",
+                "qualifications": qualifications,
+                "speciality": speciality,
+                "experience_years": years,
+                "consultation_fee": fee,
+                "in_person_enabled": True,
+                "online_enabled": False,
+                "verification_status": SIMULATED_STATUS,
+                "is_verified": False,
+                "languages": languages,
+                "data_classification": DATA_SIMULATED,
+            },
+        )
+        inserted += _ensure_doc("doctor_schedules", f"sched-{doc_id}", {"doctor_id": doc_id, "days": days, "slots": slots, "is_active": True})
+    return inserted
+
+
 DEMO_DOC_AMBULANCES = [
     ("amb-1", "user-staff-1", "Ramesh Gowda", "Anitha Rao (EMT-P)", "ALS (Advanced Life Support)", "Indiranagar 100ft Rd", ["Defibrillator", "Transport Ventilator", "12-Lead ECG", "Oxygen"], 12.9720, 77.6320, 45),
     ("amb-2", None, "Kiran Kumar", "Suresh B (EMT-B)", "BLS (Basic Life Support)", "MG Road / Cubbon", ["AED", "Oxygen Cylinder", "Trauma Splint Kit"], 12.9660, 77.6010, 90),
@@ -520,6 +560,7 @@ def seed_demo_data() -> dict[str, Any]:
     )
     sections.append(_run_doc_section("docs.demo_hospitals.v1", [("hospitals", f"hosp-{i}") for i in (1, 2, 3)], _seed_hospitals))
     sections.append(_run_doc_section("docs.demo_doctor.v1", [("doctor_profiles", "doc-1"), ("doctor_schedules", "sched-doc-1")], _seed_doctor))
+    sections.append(_run_doc_section("docs.demo_doctors.v2", [("doctor_profiles", d[0]) for d in DEMO_DOCTORS], _seed_more_doctors))
     sections.append(_run_doc_section("docs.demo_ambulances.v1", [("ambulances", a[0]) for a in DEMO_DOC_AMBULANCES], _seed_ambulances))
     sections.append(_run_doc_section("docs.demo_benefits.v1", [("benefits", "ben-1"), ("benefits", "ben-2")], _seed_benefits))
     sections.append(

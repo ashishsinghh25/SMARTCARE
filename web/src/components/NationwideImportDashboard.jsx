@@ -195,7 +195,7 @@ export function NationwideImportDashboard({ onHospitalMutated }) {
           type="button"
           disabled={!verificationEvidence[h.id]}
           onClick={() => verifyHospitalRecord(h.id, "Hospital verified")}
-          className="inline-flex items-center gap-1 rounded-lg bg-sc-success px-3 py-1.5 text-[12px] font-bold text-white disabled:opacity-50"
+          className="inline-flex items-center gap-1 rounded-full bg-sc-success px-3 py-1.5 text-[12px] font-bold text-white disabled:opacity-50"
         >
           <CheckCircle2 className="h-3.5 w-3.5" /> Verify
         </button>
@@ -203,7 +203,7 @@ export function NationwideImportDashboard({ onHospitalMutated }) {
           <button
             type="button"
             onClick={() => verifyHospitalRecord(h.id, "Pending verification")}
-            className="inline-flex items-center gap-1 rounded-lg border border-sc-border bg-sc-surface px-3 py-1.5 text-[12px] font-semibold"
+            className="inline-flex items-center gap-1 rounded-full border border-sc-border bg-sc-surface px-3 py-1.5 text-[12px] font-semibold"
           >
             Mark as waiting
           </button>
@@ -357,7 +357,7 @@ export function NationwideImportDashboard({ onHospitalMutated }) {
                     setRawContent("");
                     setFileFormat("csv");
                   }}
-                  className="rounded-lg border border-sc-border px-2 py-1 font-semibold"
+                  className="rounded-full border border-sc-border px-2 py-1 font-semibold"
                 >
                   Clear
                 </button>
@@ -378,7 +378,7 @@ export function NationwideImportDashboard({ onHospitalMutated }) {
               type="button"
               disabled={busy || !rawContent.trim()}
               onClick={() => runImport(true)}
-              className="rounded-xl border border-sc-primary bg-sc-primary/10 px-4 py-2 text-xs font-bold text-sc-primary hover:bg-sc-primary/20"
+              className="rounded-full border border-sc-primary bg-sc-primary/10 px-4 py-2 text-xs font-bold text-sc-primary hover:bg-sc-primary/20"
             >
               {busy ? "Checking..." : "1. Check the file"}
             </button>
@@ -386,7 +386,7 @@ export function NationwideImportDashboard({ onHospitalMutated }) {
               type="button"
               disabled={busy || !rawContent.trim()}
               onClick={() => runImport(false)}
-              className="rounded-xl bg-sc-primary px-4 py-2 text-xs font-bold text-white hover:bg-sc-primary-hover"
+              className="rounded-full bg-sc-primary px-4 py-2 text-xs font-bold text-white hover:bg-sc-primary-hover"
             >
               {busy ? "Importing..." : "2. Import the valid rows"}
             </button>
@@ -528,7 +528,7 @@ export function NationwideImportDashboard({ onHospitalMutated }) {
               type="button"
               disabled={busy || !staffHospitalId.trim() || !staffRawContent.trim()}
               onClick={() => runStaffImport(true)}
-              className="rounded-xl border border-sc-primary bg-sc-primary/10 px-4 py-2 text-xs font-bold text-sc-primary disabled:opacity-50"
+              className="rounded-full border border-sc-primary bg-sc-primary/10 px-4 py-2 text-xs font-bold text-sc-primary disabled:opacity-50"
             >
               1. Check the file
             </button>
@@ -536,7 +536,7 @@ export function NationwideImportDashboard({ onHospitalMutated }) {
               type="button"
               disabled={busy || !staffHospitalId.trim() || !staffRawContent.trim()}
               onClick={() => runStaffImport(false)}
-              className="rounded-xl bg-sc-primary px-4 py-2 text-xs font-bold text-white disabled:opacity-50"
+              className="rounded-full bg-sc-primary px-4 py-2 text-xs font-bold text-white disabled:opacity-50"
             >
               2. Import the valid rows
             </button>

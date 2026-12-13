@@ -14,7 +14,7 @@ export function DemoModeBar({ count }) {
       <p className="min-w-0 flex-1 basis-64 text-sm">
         <strong className="font-semibold">{count ? `${count} simulated ambulances.` : "Simulated ambulances."}</strong> A booking here sends no real vehicle and no medical help.
       </p>
-      <a href="tel:112" className="inline-flex items-center gap-2 rounded-xl bg-sc-danger px-4 py-2.5 text-xs font-semibold text-white hover:bg-red-700">
+      <a href="tel:112" className="inline-flex items-center gap-2 rounded-full bg-sc-danger px-4 py-2.5 text-xs font-semibold text-white hover:bg-red-700">
         <Phone className="h-3.5 w-3.5" /> Real emergency: call 112
       </a>
     </div>

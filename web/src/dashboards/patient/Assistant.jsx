@@ -35,7 +35,7 @@ function Answer({ answer, go }) {
         <p className="whitespace-pre-line">{answer.reply}</p>
       )}
       {urgent ? (
-        <a href={`tel:${answer.call_number}`} className="inline-flex items-center gap-2 rounded-xl bg-sc-danger px-4 py-2 text-xs font-semibold text-white">
+        <a href={`tel:${answer.call_number}`} className="inline-flex items-center gap-2 rounded-full bg-sc-danger px-4 py-2 text-xs font-semibold text-white">
           <Phone className="h-4 w-4" /> Call {answer.call_number}
         </a>
       ) : (

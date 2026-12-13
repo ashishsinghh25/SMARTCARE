@@ -1,8 +1,10 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { Ambulance, Building2, Clock, Crosshair, GraduationCap, MapPin, Navigation, Phone, Route as RouteIcon, Search, Siren, SlidersHorizontal } from "lucide-react";
 import { GoogleMap, googleDirectionsUrl } from "../components/GoogleMap";
+import { PublicFooter } from "../components/PublicFooter";
 import { PublicHeader } from "../components/PublicHeader";
+import { SectionHead } from "../components/Sections";
 import { SmartMap } from "../components/SmartMap";
 import { useUserLocation } from "../hooks/useUserLocation";
 import { apiFetch } from "../services/api";
@@ -26,7 +28,10 @@ const covers = (directory, origin) =>
   Math.hypot((origin.lat - directory.centre.latitude) * 111, (origin.lng - directory.centre.longitude) * 108) <= directory.radius_km;
 const longDate = (iso) => (iso ? new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" }) : "");
 
-/** Hospital search with filters, map and routes. Used by the public page and by the patient dashboard. */
+/**
+ * Hospital search with filters, map and routes. Used by the public page and by the patient dashboard.
+ * The address can start it: ?q=, ?specialty=, ?category= (see KINDS), ?emergency=1.
+ */
 export function HospitalFinder() {
   const [params] = useSearchParams();
   const [directory, setDirectory] = useState(undefined); // undefined = not loaded yet
@@ -64,13 +69,13 @@ export function HospitalFinder() {
     city: "",
     pincode: "",
     ownership: "",
-    specialty: "",
+    specialty: params.get("specialty") || "",
     treatment: "",
-    facility_category: "",
+    facility_category: KINDS.some(([id]) => id === params.get("category")) ? params.get("category") : "",
     classification: "",
     disease: "",
     status: "",
-    emergency_only: false,
+    emergency_only: params.get("emergency") === "1",
     verified_only: false,
     include_overpass: null, // null = decide by place: our directory where it exists, live map search elsewhere
     page: 1,
@@ -435,16 +440,16 @@ export function HospitalFinder() {
         className="space-y-4 rounded-2xl border border-sc-border bg-sc-surface p-4 shadow-clinical sm:p-5"
       >
         <div className="flex gap-2.5">
-          <label className="flex h-11 min-w-0 flex-1 items-center gap-2.5 rounded-xl border border-sc-border bg-sc-elevated px-3.5 focus-within:border-sc-primary">
+          <label className="flex h-11 min-w-0 flex-1 items-center gap-2.5 rounded-full border border-sc-border bg-sc-elevated px-3.5 focus-within:border-sc-primary">
             <Search className="h-4 w-4 shrink-0 text-sc-muted" />
             <input type="search" value={filters.q} onChange={(e) => setFilters({ ...filters, q: e.target.value })} aria-label="Hospital name, ID or treatment" placeholder="Hospital name, ID or treatment" className="w-full bg-transparent text-sm outline-none" />
           </label>
-          <button type="submit" disabled={loading && !liveSearch} className="h-11 rounded-xl bg-sc-primary px-4 text-sm sm:px-6 font-semibold text-white hover:bg-sc-primary-hover disabled:opacity-60">
+          <button type="submit" disabled={loading && !liveSearch} className="h-11 rounded-full bg-sc-primary px-4 text-sm sm:px-6 font-semibold text-white hover:bg-sc-primary-hover disabled:opacity-60">
             {loading && !liveSearch ? "Searching..." : "Search"}
           </button>
         </div>
         <div className="flex flex-wrap items-center gap-2.5 text-xs font-medium">
-          <button type="button" onClick={resetToCurrentLocation} className="inline-flex h-10 items-center gap-2 rounded-xl border border-sc-border px-3.5 hover:bg-sc-elevated">
+          <button type="button" onClick={resetToCurrentLocation} className="inline-flex h-10 items-center gap-2 rounded-full border border-sc-border px-3.5 hover:bg-sc-elevated">
             <Crosshair className="h-4 w-4 text-sc-primary" /> {locationStatus === "detecting" ? "Finding you..." : "Near me"}
           </button>
           {directory && (
@@ -452,7 +457,7 @@ export function HospitalFinder() {
               type="button"
               aria-pressed={manualAreaCoords?.lat === directory.centre.latitude}
               onClick={() => showCampus(directory.centre)}
-              className={`inline-flex h-10 items-center gap-2 rounded-xl border px-3.5 hover:bg-sc-elevated ${manualAreaCoords?.lat === directory.centre.latitude ? "border-sc-primary text-sc-primary" : "border-sc-border"}`}
+              className={`inline-flex h-10 items-center gap-2 rounded-full border px-3.5 hover:bg-sc-elevated ${manualAreaCoords?.lat === directory.centre.latitude ? "border-sc-primary text-sc-primary" : "border-sc-border"}`}
             >
               <GraduationCap className="h-4 w-4 text-sc-primary" /> Sapthagiri College
             </button>
@@ -464,15 +469,15 @@ export function HospitalFinder() {
               setNearbyOnlyMode(true);
               setRadiusKm(Number(e.target.value));
             }}
-            className="h-10 rounded-xl border border-sc-border bg-sc-surface px-3"
+            className="h-10 rounded-full border border-sc-border bg-sc-surface px-3"
           >
             {[3, 5, 10, 20, 50].map((km) => option(km, `Within ${km} km`))}
           </select>
-          <select aria-label="Speciality" value={filters.specialty} onChange={(e) => setFilter("specialty", e.target.value)} className="h-10 max-w-[13rem] rounded-xl border border-sc-border bg-sc-surface px-3">
+          <select aria-label="Speciality" value={filters.specialty} onChange={(e) => setFilter("specialty", e.target.value)} className="h-10 max-w-[13rem] rounded-full border border-sc-border bg-sc-surface px-3">
             {option("", "All specialities")}
             {(specialtiesCat.length > 0 ? specialtiesCat.map((x) => x.name) : meta.specialties || []).map((s) => option(s))}
           </select>
-          <button type="button" aria-expanded={showFilters} onClick={() => setShowFilters((v) => !v)} className="inline-flex h-10 items-center gap-2 rounded-xl border border-sc-border px-3.5 hover:bg-sc-elevated">
+          <button type="button" aria-expanded={showFilters} onClick={() => setShowFilters((v) => !v)} className="inline-flex h-10 items-center gap-2 rounded-full border border-sc-border px-3.5 hover:bg-sc-elevated">
             <SlidersHorizontal className="h-4 w-4" /> Filters{extraFilters ? ` (${extraFilters})` : ""}
           </button>
           <label className="inline-flex h-10 cursor-pointer items-center gap-2 px-1">
@@ -491,7 +496,7 @@ export function HospitalFinder() {
               if (next) runEmergencyFinder(emergencyType);
               else searchHospitals(null, undefined, { force: true });
             }}
-            className={`ml-auto inline-flex h-10 items-center gap-2 rounded-xl px-4 font-semibold ${emergencyMode ? "bg-sc-danger text-white" : "bg-sc-danger/10 text-sc-danger hover:bg-sc-danger/15"}`}
+            className={`ml-auto inline-flex h-10 items-center gap-2 rounded-full px-4 font-semibold ${emergencyMode ? "bg-sc-danger text-white" : "bg-sc-danger/10 text-sc-danger hover:bg-sc-danger/15"}`}
           >
             <Siren className="h-4 w-4" /> {emergencyMode ? "Close emergency finder" : "Emergency finder"}
           </button>
@@ -587,7 +592,7 @@ export function HospitalFinder() {
       {emergencyMode && (
         <section className="space-y-3 rounded-2xl border border-red-500/30 bg-red-500/10 p-4 text-xs">
           <div className="flex flex-wrap items-center gap-2">
-            <a href="tel:112" className="mr-2 inline-flex items-center gap-2 rounded-xl bg-sc-danger px-4 py-2.5 font-semibold text-white">
+            <a href="tel:112" className="mr-2 inline-flex items-center gap-2 rounded-full bg-sc-danger px-4 py-2.5 font-semibold text-white">
               <Phone className="h-4 w-4" /> Call 112 first
             </a>
             {[
@@ -623,7 +628,7 @@ export function HospitalFinder() {
           </p>
           <form onSubmit={jumpToManualLocation} className="flex flex-1 gap-2">
             <input value={manualQuery} onChange={(e) => setManualQuery(e.target.value)} aria-label="City, state or PIN code" placeholder="City, state or PIN code" className="h-10 min-w-[10rem] flex-1 rounded-xl border border-sc-border bg-sc-elevated px-3" />
-            <button type="submit" className="h-10 rounded-xl bg-sc-primary px-4 font-semibold text-white">
+            <button type="submit" className="h-10 rounded-full bg-sc-primary px-4 font-semibold text-white">
               Go
             </button>
           </form>
@@ -758,24 +763,24 @@ export function HospitalFinder() {
                 )}
 
                 <div className="mt-4 flex flex-wrap gap-2 text-xs font-semibold">
-                  <Link to={`/hospitals/${h.id}`} state={String(h.id).startsWith("osm-") ? { osmFacility: h } : undefined} className="rounded-xl bg-sc-primary px-4 py-2.5 text-white hover:bg-sc-primary-hover">
+                  <Link to={`/hospitals/${h.id}`} state={String(h.id).startsWith("osm-") ? { osmFacility: h } : undefined} className="rounded-full bg-sc-primary px-4 py-2.5 text-white hover:bg-sc-primary-hover">
                     {["clinic", "dental", "diagnostic", "pharmacy"].includes(h.category) ? "View page" : "View hospital"}
                   </Link>
-                  <button type="button" aria-expanded={open} onClick={() => setSelectedId(open ? null : h.id)} className="rounded-xl border border-sc-border px-4 py-2.5 hover:bg-sc-elevated">
+                  <button type="button" aria-expanded={open} onClick={() => setSelectedId(open ? null : h.id)} className="rounded-full border border-sc-border px-4 py-2.5 hover:bg-sc-elevated">
                     {open ? "Less" : "Details"}
                   </button>
                   {phone && !simulated && (
-                    <a href={`tel:${phone.replace(/\s/g, "")}`} className="inline-flex items-center gap-1.5 rounded-xl border border-sc-border px-4 py-2.5 hover:bg-sc-elevated">
+                    <a href={`tel:${phone.replace(/\s/g, "")}`} className="inline-flex items-center gap-1.5 rounded-full border border-sc-border px-4 py-2.5 hover:bg-sc-elevated">
                       <Phone className="h-4 w-4 text-sc-primary" /> {phone}
                     </a>
                   )}
                   {h.latitude != null && (
-                    <button type="button" onClick={() => previewRouteToHospital(h)} className="inline-flex items-center gap-1.5 rounded-xl border border-sc-border px-4 py-2.5 hover:bg-sc-elevated">
+                    <button type="button" onClick={() => previewRouteToHospital(h)} className="inline-flex items-center gap-1.5 rounded-full border border-sc-border px-4 py-2.5 hover:bg-sc-elevated">
                       <RouteIcon className="h-4 w-4 text-sc-primary" /> Route
                     </button>
                   )}
                   {navUrl && (
-                    <a href={navUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-xl border border-sc-border px-4 py-2.5 hover:bg-sc-elevated">
+                    <a href={navUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-full border border-sc-border px-4 py-2.5 hover:bg-sc-elevated">
                       <Navigation className="h-4 w-4 text-sc-primary" /> Google Maps
                     </a>
                   )}
@@ -795,7 +800,7 @@ export function HospitalFinder() {
               <Building2 className="h-8 w-8 text-sc-muted" />
               <p className="text-sc-muted">{searchError || "Nothing found. Try a larger distance, another word or fewer filters."}</p>
               {radiusKm < 50 && nearbyResult && !searchError && (
-                <button type="button" onClick={() => setRadiusKm(radiusKm < 20 ? 20 : 50)} className="rounded-xl bg-sc-primary px-4 py-2.5 text-xs font-semibold text-white">
+                <button type="button" onClick={() => setRadiusKm(radiusKm < 20 ? 20 : 50)} className="rounded-full bg-sc-primary px-4 py-2.5 text-xs font-semibold text-white">
                   Search within {radiusKm < 20 ? "20 km" : "50 km"}
                 </button>
               )}
@@ -804,7 +809,7 @@ export function HospitalFinder() {
 
           {pagination.total_pages > 1 && (
             <div className="flex items-center justify-center gap-3 pt-1 text-xs font-semibold">
-              <button type="button" disabled={filters.page <= 1} onClick={() => setFilters({ ...filters, page: filters.page - 1 })} className="rounded-xl border border-sc-border bg-sc-surface px-5 py-2.5 disabled:opacity-40">
+              <button type="button" disabled={filters.page <= 1} onClick={() => setFilters({ ...filters, page: filters.page - 1 })} className="rounded-full border border-sc-border bg-sc-surface px-5 py-2.5 disabled:opacity-40">
                 Previous
               </button>
               <button type="button" disabled={filters.page >= pagination.total_pages} onClick={() => setFilters({ ...filters, page: filters.page + 1 })} className="rounded-xl border border-sc-border bg-sc-surface px-5 py-2.5 disabled:opacity-40">
@@ -855,7 +860,7 @@ export function HospitalFinder() {
                       {activeRoute.distance_km} km, about {activeRoute.eta_minutes} min
                     </p>
                   </div>
-                  <a href={activeRoute.osm_directions_url} target="_blank" rel="noreferrer" className="shrink-0 rounded-xl bg-sc-primary px-4 py-2.5 font-semibold text-white">
+                  <a href={activeRoute.osm_directions_url} target="_blank" rel="noreferrer" className="shrink-0 rounded-full bg-sc-primary px-4 py-2.5 font-semibold text-white">
                     Open directions
                   </a>
                 </div>
@@ -912,14 +917,15 @@ function SourceBadge({ hospital: h }) {
 }
 
 export function HospitalDiscoveryPage() {
+  const { search } = useLocation(); // a link with other search words starts the search again
   return (
-    <div className="min-h-screen bg-sc-bg text-sc-text">
+    <div className="sc-page flex min-h-screen flex-col text-sc-text">
       <PublicHeader />
-      <main className="mx-auto max-w-7xl px-4 py-7 sm:px-6">
-        <h1 className="text-2xl font-bold sm:text-3xl">Find a hospital in India</h1>
-        <p className="mb-5 mt-1 text-sm text-sc-muted">Search by name, place, speciality or illness. Every result says where its data comes from.</p>
-        <HospitalFinder />
+      <main className="w-full flex-1 mx-auto max-w-7xl px-4 py-7 sm:px-6">
+        <SectionHead as="h1" className="mb-5" eyebrow="Discover Hospitals" title="Find a" accent="Hospital in India" text="Search by name, place, speciality or illness. Every result says where its data comes from." />
+        <HospitalFinder key={search} />
       </main>
+      <PublicFooter />
     </div>
   );
 }

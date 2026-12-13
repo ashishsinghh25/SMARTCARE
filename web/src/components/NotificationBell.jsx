@@ -120,7 +120,7 @@ export function NotificationBell({ onViewAll }) {
                 setOpen(false);
                 onViewAll();
               }}
-              className="mt-1 w-full rounded-xl py-2 text-xs font-semibold text-sc-primary hover:bg-sc-elevated"
+              className="mt-1 w-full rounded-full py-2 text-xs font-semibold text-sc-primary hover:bg-sc-elevated"
             >
               View all
             </button>

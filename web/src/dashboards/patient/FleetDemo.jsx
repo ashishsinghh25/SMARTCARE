@@ -12,7 +12,7 @@ import { apiFetch } from "../../services/api";
 
 const REFRESH_LIST_MS = 20000;
 const SHOWN_AT_FIRST = 5;
-const bigButton = "flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3.5 text-sm font-semibold text-white disabled:opacity-60";
+const bigButton = "flex w-full items-center justify-center gap-2 rounded-full px-4 py-3.5 text-sm font-semibold text-white disabled:opacity-60";
 
 /** Free ambulances with road distance and arrival time at the pickup point, asked again while the list is open. */
 function useNearby(pickup, active) {
@@ -49,7 +49,7 @@ function PickupStep({ options, finding, pickup, onPick, onLocate }) {
         <legend className="mb-2 text-xs font-semibold">Or choose a pickup point</legend>
         <div className="flex flex-wrap gap-1.5">
           {options.places.map((p) => (
-            <button key={p.name} type="button" onClick={() => onPick({ lat: p.lat, lng: p.lng, label: p.name })} className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium ${pickup?.label === p.name ? "border-sc-primary text-sc-primary" : "border-sc-border hover:border-sc-primary"}`}>
+            <button key={p.name} type="button" onClick={() => onPick({ lat: p.lat, lng: p.lng, label: p.name })} className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-2 text-xs font-medium ${pickup?.label === p.name ? "border-sc-primary text-sc-primary" : "border-sc-border hover:border-sc-primary"}`}>
               <MapPin className="h-3.5 w-3.5" /> {p.name}
             </button>
           ))}

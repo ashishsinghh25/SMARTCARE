@@ -189,7 +189,7 @@ function AppointmentQueue({ appointments, onChanged, onWriteRx, openVisit }) {
                       <input autoFocus required maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} className={inputClass} />
                     </Field>
                   </div>
-                  <button type="submit" disabled={busy === a.id} className="rounded-xl bg-sc-danger px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-60">
+                  <button type="submit" disabled={busy === a.id} className="rounded-full bg-sc-danger px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-60">
                     Refuse the visit
                   </button>
                 </form>

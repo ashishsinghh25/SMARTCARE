@@ -9,6 +9,7 @@ import { SERVER_WAKING_EVENT } from "./services/api";
 
 // Every other page is its own file, loaded when it is opened. A patient never downloads the admin pages.
 const page = (load, name) => lazy(() => load().then((module) => ({ default: module[name] })));
+const AboutPage = page(() => import("./pages/AboutPage"), "AboutPage");
 const RegisterPage = page(() => import("./pages/RegisterPage"), "RegisterPage");
 const LiveTrackPage = page(() => import("./pages/LiveTrackPage"), "LiveTrackPage");
 const SharedBookingTrackPage = page(() => import("./pages/SharedBookingTrackPage"), "SharedBookingTrackPage");
@@ -47,6 +48,7 @@ function ServerWaking() {
 // dashboard. This is a convenience for the screen; the backend checks every request itself.
 function Protected({ roles, children }) {
   const { user, loading, connectionError, refresh } = useAuth();
+  const { pathname, search } = useLocation();
   if (loading) return <Loading />;
   if (!user && connectionError) {
     // The session may still be valid: the server just could not be reached. Offer a retry instead
@@ -56,14 +58,14 @@ function Protected({ roles, children }) {
         <div role="alert" className="max-w-md rounded-2xl border border-sc-border bg-sc-surface p-6 text-center">
           <p className="font-display text-base font-bold">Cannot reach the SMARTCARE server</p>
           <p className="mt-2 text-xs text-sc-muted">{connectionError}</p>
-          <button type="button" onClick={refresh} className="mt-4 rounded-xl bg-sc-primary px-4 py-2 text-xs font-bold text-white">
+          <button type="button" onClick={refresh} className="mt-4 rounded-full bg-sc-primary px-4 py-2 text-xs font-bold text-white">
             Try again
           </button>
         </div>
       </div>
     );
   }
-  if (!user) return <Navigate to="/login" replace />;
+  if (!user) return <Navigate to="/login" replace state={{ from: pathname + search }} />;
   if (roles && !roles.includes(effectiveRole(user))) {
     const home = homeRouteFor(user);
     return <Navigate to={home === "/" ? "/" : home} replace />;
@@ -88,6 +90,7 @@ export default function App() {
                 <Route path="/" element={<LandingPage />} />
                 <Route path="/login" element={<LoginPage />} />
                 <Route path="/register" element={<RegisterPage />} />
+                <Route path="/about" element={<AboutPage />} />
                 <Route path="/track/booking/:token" element={<SharedBookingTrackPage />} />
                 <Route path="/track/:tripId" element={<LiveTrackPage />} />
                 <Route path="/emergency" element={<EmergencyIdPage />} />

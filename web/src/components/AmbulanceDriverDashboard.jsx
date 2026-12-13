@@ -55,7 +55,7 @@ function ReasonForm({ label, button, required = false, busy, onSubmit, onClose }
         <input autoFocus required={required} minLength={required ? 3 : undefined} maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} className={inputClass} />
       </Field>
       <div className="flex gap-2">
-        <button type="submit" disabled={busy} className="rounded-xl bg-sc-danger px-4 py-2 text-xs font-semibold text-white disabled:opacity-60">
+        <button type="submit" disabled={busy} className="rounded-full bg-sc-danger px-4 py-2 text-xs font-semibold text-white disabled:opacity-60">
           {button}
         </button>
         <button type="button" onClick={onClose} className={plainButton}>
@@ -475,7 +475,7 @@ export function AmbulanceDriverDashboard() {
                         ))}
                       </dl>
                       {nextStatus && (
-                        <button type="button" disabled={busy} onClick={() => updateStatus(nextStatus)} className="w-full rounded-xl bg-sc-primary px-4 py-3 text-sm font-semibold text-white hover:bg-sc-primary-hover disabled:opacity-50">
+                        <button type="button" disabled={busy} onClick={() => updateStatus(nextStatus)} className="w-full rounded-full bg-sc-primary px-4 py-3 text-sm font-semibold text-white hover:bg-sc-primary-hover disabled:opacity-50">
                           {STATUS_ACTIONS[nextStatus]}
                         </button>
                       )}
@@ -484,7 +484,7 @@ export function AmbulanceDriverDashboard() {
                         {watching ? (
                           <button type="button" onClick={() => stopGps(activeBooking.id)} className={plainButton}>Stop sharing my position</button>
                         ) : (
-                          <button type="button" disabled={!driverReady} onClick={() => startSharing({ trip: activeBooking.id })} className="inline-flex items-center gap-1.5 rounded-xl bg-sc-success px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">
+                          <button type="button" disabled={!driverReady} onClick={() => startSharing({ trip: activeBooking.id })} className="inline-flex items-center gap-1.5 rounded-full bg-sc-success px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">
                             <Crosshair className="h-3.5 w-3.5" /> Share my position
                           </button>
                         )}
@@ -515,7 +515,7 @@ export function AmbulanceDriverDashboard() {
                     <p className="mt-2"><span className="text-sc-muted">From</span> {booking.pickup_address}</p>
                     <p className="mt-1"><span className="text-sc-muted">To</span> {booking.destination_hospital_name}</p>
                     <div className="mt-3 flex gap-2">
-                      <button type="button" disabled={!canAccept || busy} onClick={() => acceptRequest(booking)} className="flex-1 rounded-xl bg-sc-success px-3 py-2 font-semibold text-white disabled:opacity-40">Accept</button>
+                      <button type="button" disabled={!canAccept || busy} onClick={() => acceptRequest(booking)} className="flex-1 rounded-full bg-sc-success px-3 py-2 font-semibold text-white disabled:opacity-40">Accept</button>
                       <button type="button" disabled={busy} onClick={() => setAsking(asking === booking.id ? null : booking.id)} className={`flex-1 ${plainButton}`}>Refuse</button>
                     </div>
                     {asking === booking.id && <ReasonForm label="Reason (optional)" button="Refuse this request" busy={busy} onSubmit={(reason) => rejectRequest(booking, reason)} onClose={() => setAsking(null)} />}

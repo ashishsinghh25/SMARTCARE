@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { io } from "socket.io-client";
 import { ArrowLeft, CalendarClock, Camera, CameraOff, LogOut, MessageSquare, Mic, MicOff, Phone, PhoneOff, Send, Video } from "lucide-react";
 import { apiFetch, getSocketUrl, getToken } from "../services/api";
-import { Avatar } from "./DashboardShell";
+import { Avatar, DoctorPicture } from "./Avatar";
 import { Card, Field, formatWhen, inputClass, plainButton, primaryButton, useAction, visitTime } from "./PartnerUI";
 import { ActionMessage, SectionState, useApiResource } from "./StatusViews";
 
@@ -62,7 +62,7 @@ function VisitList({ role, openVisit, onBook }) {
               const waiting = v.session?.people?.[other] > 0;
               return (
                 <li key={v.appointment_id} className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-2xl bg-sc-elevated p-4 text-xs">
-                  <Avatar name={v[`${other}_name`]} className="h-12 w-12 text-sm" />
+                  <DoctorPicture id={other === "doctor" ? v.doctor_id : ""} name={v[`${other}_name`]} className="h-12 w-12 text-sm" />
                   <div className="min-w-[12rem] flex-1">
                     <p className="text-sm font-bold">{v[`${other}_name`] || "Patient"}</p>
                     {role === "patient" && <p className="text-sc-muted">{[v.department, v.hospital_name].filter(Boolean).join(", ")}</p>}
@@ -260,7 +260,7 @@ function Picture({ stream, muted, className, label }) {
     <>
       <video ref={ref} aria-label={label} autoPlay playsInline muted={muted} className={className} />
       {blocked && (
-        <button type="button" onClick={() => ref.current.play().then(() => setBlocked(false))} className="absolute left-1/2 top-1/2 z-10 -translate-x-1/2 -translate-y-1/2 rounded-xl bg-white px-4 py-3 text-sm font-semibold text-slate-900">
+        <button type="button" onClick={() => ref.current.play().then(() => setBlocked(false))} className="absolute left-1/2 top-1/2 z-10 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white px-4 py-3 text-sm font-semibold text-slate-900">
           Turn on the sound
         </button>
       )}
@@ -440,7 +440,7 @@ function Call({ first, role, onLeave, onPrescribe, reopen }) {
       <ActionMessage message={message} onClose={() => setMessage(null)} />
       <div className="grid gap-5 xl:grid-cols-3">
         <section className="space-y-3 xl:col-span-2" aria-label="Video call">
-          <div className="relative flex aspect-[3/4] items-center justify-center overflow-hidden rounded-3xl bg-slate-900 text-white sm:aspect-video">
+          <div className="relative flex aspect-[3/4] items-center justify-center overflow-hidden rounded-2xl bg-slate-900 text-white sm:aspect-video">
             {remote && <Picture stream={remote} label={`Picture of ${otherName}`} className={`h-full w-full object-contain ${remoteVideo ? "" : "opacity-0"}`} />}
             {!remoteVideo && (
               <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 p-6 text-center">

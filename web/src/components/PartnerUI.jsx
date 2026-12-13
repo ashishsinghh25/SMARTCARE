@@ -6,8 +6,8 @@ import { ActionMessage, SectionState, useApiResource } from "./StatusViews";
 // Small building blocks shared by all dashboards.
 
 export const inputClass = "mt-1 w-full rounded-xl border border-sc-border bg-sc-elevated px-3 py-2 outline-none focus:border-sc-primary";
-export const primaryButton = "rounded-xl bg-sc-primary px-4 py-2 text-xs font-semibold text-white hover:bg-sc-primary-hover disabled:opacity-60";
-export const plainButton = "rounded-xl border border-sc-border px-3 py-2 text-xs font-semibold hover:bg-sc-elevated disabled:opacity-60";
+export const primaryButton = "rounded-full bg-sc-primary px-4 py-2 text-xs font-semibold text-white hover:bg-sc-primary-hover disabled:opacity-60";
+export const plainButton = "rounded-full border border-sc-border px-3 py-2 text-xs font-semibold hover:bg-sc-elevated disabled:opacity-60";
 
 export const BLOOD_GROUPS = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
 
@@ -59,7 +59,7 @@ export function Card({ title, action, children }) {
 /** A row of round buttons to switch between parts of one page. items: [id, words]. */
 export function Segments({ label, value, onChange, items }) {
   return (
-    <div role="group" aria-label={label} className="inline-flex max-w-full flex-wrap rounded-3xl bg-sc-surface p-1 text-xs font-semibold shadow-clinical">
+    <div role="group" aria-label={label} className="inline-flex max-w-full flex-wrap rounded-[1.6rem] border border-sc-border bg-sc-surface p-1 text-xs font-semibold shadow-clinical">
       {items.map(([id, words]) => (
         <button key={id} type="button" aria-pressed={value === id} onClick={() => onChange(id)} className={`rounded-full px-4 py-2 ${value === id ? "bg-sc-primary text-white" : "text-sc-muted hover:text-sc-text"}`}>
           {words}
@@ -165,7 +165,7 @@ export function LoadProblems({ problems, onRetry }) {
           </ul>
         </div>
       </div>
-      <button type="button" onClick={onRetry} className="rounded-xl border border-amber-500/40 px-3 py-1.5 font-semibold hover:bg-amber-500/10">
+      <button type="button" onClick={onRetry} className="rounded-full border border-amber-500/40 px-3 py-1.5 font-semibold hover:bg-amber-500/10">
         Try again
       </button>
     </div>
