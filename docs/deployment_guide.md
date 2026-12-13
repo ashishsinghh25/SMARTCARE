@@ -27,7 +27,20 @@ The code is in the private repository `https://github.com/ashishsinghh25/SMARTCA
 5. Look at the list of files on the left side. It must **not** contain a file ending in `.db`, a folder `storage`, or a file named `.env`. If it does, stop.
 6. Choose **Commit**, then **Publish repository**. Keep **Keep this code private** switched on.
 
-## Step 2: Neon (database)
+## Step 2: Neon (database, done on 2026-12-13)
+
+The Neon project `SMARTCARE` exists (region Singapore, free plan) and is linked to this folder. Its address, with the password, is in the file `.env.local`. This file stays on this computer: Git ignores it, and SMARTCARE itself does not read it, so `python run.py` keeps using your local database.
+
+When Render asks for the address, put it on the clipboard without showing it:
+
+```powershell
+cd "D:\DTI PROJECT"
+((Get-Content .env.local | Select-String '^DATABASE_URL_UNPOOLED=').Line -split '=',2)[1].Trim('"') | Set-Clipboard
+```
+
+Then click into the field in Render and press **Ctrl+V**. Never rename `.env.local` to `.env`: your local app would then use the online database.
+
+Continue with step 3. The list below is only for setting up another database.
 
 1. Create an account on `https://neon.com`. Signing in with GitHub is the easiest way.
 2. Create a project. Region: **Singapore**. The server will be in the same place, which makes the app faster.
@@ -40,7 +53,7 @@ Treat this text like a password. Do not send it to anybody and do not put it int
 1. Create an account on `https://render.com` with your GitHub account.
 2. Choose **New > Blueprint** and select your repository. Render reads the file `render.yaml`.
 3. Render asks for two values:
-   - `DATABASE_URL`: the connection string from step 2
+   - `DATABASE_URL`: the address from step 2 (use the clipboard command)
    - `CORS_ORIGINS`: for now `http://localhost:5173`. Step 5 changes it.
 4. Confirm, and wait until the service is **Live**. The first time takes several minutes.
 5. Copy the address of the service, for example `https://smartcare-api-ab12.onrender.com`.

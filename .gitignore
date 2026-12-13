@@ -20,6 +20,13 @@ storage/
 dev_firestore.json
 uploads/
 
+# Programs installed inside the project folder (Git, Neon command-line tool), not part of SMARTCARE
+/Git/
+/.tools/
+# Help files for the programming assistant, not part of SMARTCARE
+/.claude/
+/.mcp.json
+
 # Backups and logs
 *.zip
 *.bak
@@ -47,3 +54,4 @@ android/app/build/
 *.apk
 *.aab
 local.properties
+.neon

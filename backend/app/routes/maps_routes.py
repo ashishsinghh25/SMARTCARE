@@ -492,6 +492,9 @@ def emergency_hospital_finder():
             .options(selectinload(Hospital.specialties), selectinload(Hospital.emergency_service))
             .all()
         )
+        emergency_services: dict[str, list[str]] = {}  # one question for all hospitals, not one for each
+        for s in db.query(HospitalService).filter(HospitalService.is_emergency_capable.is_(True), HospitalService.is_verified.is_(True)):
+            emergency_services.setdefault(s.hospital_id, []).append(s.service_name)
         candidates = []
         for h in hospitals:
             if h.latitude is None or h.longitude is None or not is_care_provider(h):
@@ -506,8 +509,7 @@ def emergency_hospital_finder():
 
             h_specs = {*(h.registered_specialties or []), *(s.specialty_name for s in h.specialties)}
             matched_specs = [sp for sp in target_specs if sp in h_specs]
-            svcs = db.query(HospitalService).filter(HospitalService.hospital_id == h.id).all()
-            emg_svcs = [s.service_name for s in svcs if s.is_emergency_capable and s.is_verified]
+            emg_svcs = emergency_services.get(h.id, [])
 
             trauma_rank = {"Level-1": 3, "Level-2": 2, "Basic": 1}.get(emg.trauma_level, 0)
             capability_score = (

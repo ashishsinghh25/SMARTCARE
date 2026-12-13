@@ -16,7 +16,6 @@ from app.db.models import (
     Hospital,
     HospitalEmergencyService,
     HospitalFacility,
-    HospitalSpecialty,
     HospitalTreatment,
     IndiaLocation,
 )
@@ -218,7 +217,14 @@ def _query_nationwide_hospitals() -> Dict[str, Any]:
             selectinload(Hospital.identifiers),
             selectinload(Hospital.doctors),
             selectinload(Hospital.facilities),
+            selectinload(Hospital.treatments),
         ).all()
+
+        # Everything about the hospitals is loaded above, in a few commands. Asking the database again for each
+        # hospital in the loop below would need hundreds of commands.
+        matching_diseases = set()
+        if treatment_q:
+            matching_diseases = {row.id for row in db.query(Disease.id).filter(Disease.name.ilike(f"%{treatment_q}%"))}
 
         filtered_results: List[Dict[str, Any]] = []
         for h in candidates:
@@ -228,15 +234,11 @@ def _query_nationwide_hospitals() -> Dict[str, Any]:
                     continue
             specs_lower = [str(s).lower() for s in (h.registered_specialties or [])]
             if specialty:
-                spec_rel = (
-                    db.query(HospitalSpecialty)
-                    .filter(HospitalSpecialty.hospital_id == h.id, HospitalSpecialty.specialty_name.ilike(f"%{specialty}%"))
-                    .first()
-                )
-                if not spec_rel and not any(specialty.lower() in s for s in specs_lower):
+                specs_lower += [(s.specialty_name or "").lower() for s in h.specialties]
+                if not any(specialty.lower() in s for s in specs_lower):
                     continue
 
-            treats = db.query(HospitalTreatment).filter(HospitalTreatment.hospital_id == h.id).all()
+            treats = list(h.treatments)
             if treatment_q:
                 # Only match hospitals with CONFIRMED verified treatments matching the requested treatment/disease!
                 # Do NOT assume a hospital offers a treatment solely because of its department/specialty!
@@ -246,12 +248,8 @@ def _query_nationwide_hospitals() -> Dict[str, Any]:
                     and (tl in (t.treatment_name or "").lower() or tl in (t.procedure_summary or "").lower())
                     for t in treats
                 )
-                if not matched_treat:
-                    dis_match = db.query(Disease).filter(Disease.name.ilike(f"%{treatment_q}%")).all()
-                    dis_ids = {d.id for d in dis_match}
-                    matched_dis_treat = any(t.verification_status == "verified" and t.disease_id in dis_ids for t in treats)
-                    if not matched_dis_treat:
-                        continue
+                if not matched_treat and not any(t.verification_status == "verified" and t.disease_id in matching_diseases for t in treats):
+                    continue
 
             serialized = serialize_nationwide_hospital(
                 h,

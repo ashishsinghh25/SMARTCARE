@@ -1,6 +1,6 @@
 # Setting up Git for SMARTCARE (Windows)
 
-**This is already done on the project computer (2026-12-13):** Git is installed, and the code is in the private repository `https://github.com/ashishsinghh25/SMARTCARE`. Sections 1 to 4 are for setting it up on another computer. To upload a change, see "Change something later" in [deployment_guide.md](deployment_guide.md).
+**The code is already in the private repository `https://github.com/ashishsinghh25/SMARTCARE` (2026-12-13).** Sections 2 to 4 are only for setting it up on another computer. If `git --version` gives an error, do section 1 first. To upload a change, see "Change something later" in [deployment_guide.md](deployment_guide.md).
 
 Git keeps a history of every change, so a bad edit can always be undone. Render and Vercel also take the code from GitHub.
 
@@ -9,7 +9,7 @@ Git keeps a history of every change, so a bad edit can always be undone. Render 
 Open **PowerShell** (any folder) and run:
 
 ```powershell
-winget install --id Git.Git -e --source winget
+winget install --id Git.Git -e --source winget --location "D:\DTI PROJECT\Git"
 ```
 
 If `winget` is not available, download the installer from https://git-scm.com/download/win and keep the default options.

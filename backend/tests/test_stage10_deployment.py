@@ -261,3 +261,47 @@ def test_deployment_files_fit_the_app(app):
     headers = {h["key"]: h["value"] for h in vercel["headers"][0]["headers"]}
     assert "script-src 'self';" in headers["Content-Security-Policy"]
     assert "camera=(self)" in headers["Permissions-Policy"]
+
+
+def _database_commands(client, send) -> int:
+    from sqlalchemy import event
+
+    from app.db.session import engine
+
+    seen = []
+    listener = lambda *args: seen.append(args[2])  # noqa: E731
+    event.listen(engine, "before_cursor_execute", listener)
+    try:
+        assert send(client).status_code == 200
+    finally:
+        event.remove(engine, "before_cursor_execute", listener)
+    return len(seen)
+
+
+def test_hospital_lists_do_not_ask_the_database_for_each_hospital(client):
+    """Online every command travels to the database server, so a list must not need more of them with more hospitals."""
+    from app.db.models import Hospital, HospitalEmergencyService
+    from app.db.session import get_db_session
+
+    requests = (
+        lambda c: c.get("/api/hospitals?per_page=100"),
+        lambda c: c.get("/api/hospitals?specialty=cardio"),
+        lambda c: c.get("/api/hospitals?treatment=heart"),
+        lambda c: c.post("/api/maps/emergency-finder", json={"lat": 12.97, "lng": 77.59, "radius_km": 0}),
+    )
+    before = [_database_commands(client, send) for send in requests]
+    ids = [f"hosp-speed-{n}" for n in range(30)]
+    with get_db_session() as db:
+        for n in ids:
+            db.add(Hospital(id=n, name=f"Speed Test {n}", facility_type="Hospital", city="Bengaluru", state="Karnataka", latitude=12.97, longitude=77.59, is_mock_data=True))
+            db.add(HospitalEmergencyService(id=f"{n}-emergency", hospital_id=n, emergency_24x7=True))
+        db.commit()
+    try:
+        after = [_database_commands(client, send) for send in requests]
+    finally:
+        with get_db_session() as db:
+            for row in db.query(Hospital).filter(Hospital.id.in_(ids)):
+                db.delete(row)
+            db.commit()
+    assert after == before
+    assert max(after) <= 15
