@@ -2,12 +2,13 @@
 
 This file is the hand-over point if work is interrupted. Read it first, then continue from **Exact next action**.
 
-_Last updated: 2026-12-13 (last test round finished; the public website works; the 218 places and the administrator are not online yet)_
+_Last updated: 2026-12-13, evening (new design, bookable demo ambulances and the 218 places are online; the administrator is not online yet)_
 
 ## Resume point (read this first)
 **Completed:** Stages 1–9, each with a report `SMARTCARE_STAGE{2..9}_REPORT.md`; real healthcare directory
 (`SMARTCARE_REAL_DIRECTORY_REPORT.md`); UI redesign (`SMARTCARE_UI_REDESIGN_REPORT.md`); Stage 10 preparation
-(`SMARTCARE_STAGE10_REPORT.md`); live fleet demonstration with 15 simulated ambulances; complete test round.
+(`SMARTCARE_STAGE10_REPORT.md`); live fleet demonstration; complete test round; second round: 20 bookable
+demo ambulances, operations dashboard, stored roads, new design of the start page and all dashboards.
 Results of the test round: `SMARTCARE_FINAL_REPORT.md`.
 
 **The owner's full brief** (sections 1-31) is saved in `docs/master_brief.md`.
@@ -19,12 +20,20 @@ Results of the test round: `SMARTCARE_FINAL_REPORT.md`.
 - Vercel: `https://smartcare-tan.vercel.app` (team `smartcare5`, project `smartcare`), updates itself after every push to `main`.
   The other Vercel addresses of the project ask for a Vercel sign-in.
 
-**Live fleet demonstration:** `services/demo_fleet_service.py`, `routes/demo_fleet_routes.py`, road data in
+**Live fleet demonstration:** `services/demo_fleet_service.py`, `services/demo_fleet_live.py` (live messages), `routes/demo_fleet_routes.py`, road data in
 `backend/data/demo_fleet/` (made by `scripts/build_demo_fleet_routes.py`), `components/DemoFleetMap.jsx`,
-`dashboards/patient/FleetDemo.jsx`, `dashboards/DemoFleetPanel.jsx`. Positions are calculated from the clock when somebody
+`dashboards/patient/FleetDemo.jsx`, `dashboards/AmbulanceOperations.jsx`, `dashboards/DemoFleetPanel.jsx`. Operator account:
+`demo.fleet@example.org` (demo hospital staff with the extra right to run the demo fleet). Positions are calculated from the clock when somebody
 asks. Own collections `demo_fleet` and `demo_fleet_bookings`, never mixed with real vehicles.
 
-**Slides:** `presentation/` (not on GitHub: names and SRNs of the team), rebuilt with `.tools/ppt/build.js`.
+**Roads:** the free OSRM servers do not answer from Render. `services/local_roads.py` finds the way on stored OpenStreetMap roads
+(`backend/data/roads/`, 11 km around the university, rebuilt with `scripts/build_local_roads.py`). `LOCAL_ROADS_ENABLED=false` switches it off.
+
+**Design:** dark by default, light with the button in the header. Shared parts: `components/Sections.jsx`, `DashboardShell.jsx`,
+`PublicHeader.jsx`, `Avatar.jsx`, colours in `styles/index.css`. Photo licences: page `/about`. Ratings, opening times and doctor photos of
+the owner's picture were not copied, because no real data exists for them.
+
+**Slides:** `presentation/` (not on GitHub: names and SRNs of the team), new version `SMARTCARE_DTI_Team4_v2.pptx` rebuilt with `.tools/ppt/build_v2.js`.
 
 **Needs the owner:**
 - Render, Environment: save a copy of `VAULT_ENCRYPTION_KEY` (`CORS_ORIGINS` is set since 2026-12-13)
@@ -369,9 +378,10 @@ Requirements: `docs/master_brief.md` sections 24, 25, 27, 28.
 - [x] Ambulance demonstration, complete test round
 - [x] Server on Render with the last version, website on Vercel, `SMARTCARE_FINAL_REPORT.md`
 - [x] OWNER: `CORS_ORIGINS` in Render
-- [ ] Import of the 218 real places into the online database (step 6 of the guide)
-- [x] Check of the public website with sign-in: 34 of 36 (the hospital list is empty until the import)
+- [x] Import of the 218 real places into the online database (safety branch `before-places-import` in Neon, deleted by Neon on 2026-12-27)
+- [x] Check of the public website with sign-in: 55 of 55 after the new design
+- [ ] OWNER: private super admin online, copy of `VAULT_ENCRYPTION_KEY`
 
 ## Exact next action
-Ask the owner, then import the 218 places into the online database (step 6 of `docs/deployment_guide.md`), check the public
-hospital list again, and correct the line "Online" in `SMARTCARE_FINAL_REPORT.md`.
+Nothing is half finished. Open for the owner: the two points under "Needs the owner". Possible next work, only if the owner wants it:
+online storage for uploaded records, password reset (needs an e-mail service), the old e-mail in the Android app.

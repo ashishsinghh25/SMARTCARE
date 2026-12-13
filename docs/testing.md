@@ -32,7 +32,8 @@ python -m pytest -q tests/test_stage9_features.py
 | `test_stage9_features.py` | Online visits, emergency code, blood donors, insurance, offers, reminders |
 | `test_stage10_deployment.py` | Behind a hosting service: health checks, allowed websites, limits, nonsense input |
 | `test_stage10_full_round.py` | The addresses no other test used, wrong input at every address, and the problems found in the last test round |
-| `test_demo_fleet.py` | The simulated ambulances: movement, nearest vehicle, every step of a trip, privacy, admin controls |
+| `test_demo_fleet.py` | The simulated ambulances: movement, choosing and booking, every step of a trip, privacy, live messages, operator controls |
+| `test_local_roads.py` | Finding the way on the stored roads: one-way streets, barriers, places outside the area |
 
 ## Build the website
 

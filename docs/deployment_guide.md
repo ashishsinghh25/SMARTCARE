@@ -89,7 +89,7 @@ Vercel also shows longer addresses for the same website. They ask visitors for a
 
 Without this step the website says "Unable to connect to SMARTCARE server", because the server accepts only the websites in this list.
 
-## Step 6: Real hospitals and your administrator
+## Step 6: Real hospitals (done on 2026-12-13) and your administrator
 
 Both commands run on your computer and write into the online database. Open PowerShell:
 
@@ -124,7 +124,7 @@ Open your website and check each line.
 | Find a hospital in Bengaluru | The list shows real places, not marked as verified, and demo hospitals marked as demo |
 | Sign in as `demo.patient@example.org` | The dashboard opens |
 | Book the demo doctor with Online video, and open the room in two browsers | Both see each other, or the room offers messages and a phone number |
-| Ask for a demo ambulance and follow it | The position is marked DEMO |
+| Book a demo ambulance and follow it | It drives on roads, and the position is marked DEMO |
 | Sign in as your administrator, and open **System status** | Database is LIVE. File storage, e-mail and the video relay are NOT CONFIGURED. |
 | Try to upload a health record | A clear message says that file storage is not set up |
 | Open the page `/dashboard/admin` as a patient | You are sent back to your own dashboard |

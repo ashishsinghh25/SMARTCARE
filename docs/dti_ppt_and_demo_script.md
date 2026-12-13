@@ -40,16 +40,17 @@ The finished slides are in the folder `presentation` on the computer of the team
 - AI health assistant
 
 ### 7. Live ambulance demonstration
-- 15 simulated ambulances move on real roads around our university
-- The nearest free ambulance is assigned automatically
+- 20 simulated ambulances move on real roads around our university
+- The patient chooses one, confirms, and follows it live: new position every 2 seconds
 - The map shows the route, the arrival time and each step of the trip
+- The operator sees all ambulances and trips, and can pause or reset
 - Clearly marked DEMO GPS: no real ambulance is contacted
 
 ### 8. How it works (Prototype)
 - Website: React and Tailwind CSS
 - Server: Python Flask, with live updates through Socket.IO
 - Database: SQLite on the laptop, PostgreSQL online
-- Maps: OpenStreetMap
+- Maps: OpenStreetMap. Our own server finds the way on its roads
 - Picture: User -> Website -> Server -> Database
 
 ### 9. Safety and privacy
@@ -61,14 +62,15 @@ The finished slides are in the folder `presentation` on the computer of the team
 
 ### 10. Real hospital data
 - 218 real healthcare places within 10 km of our university
-- Source: OpenStreetMap
+- Sources: OpenStreetMap, Overture Maps and the websites of the hospitals
 - Missing information stays empty, we never invent it
 
 ### 11. Testing (Test)
-- More than 300 automated tests of the server
+- 396 automated tests of the server
+- 79 checks of booking and following a demo ambulance
 - Complete user journeys tested in a real browser
 - Tested on phone, tablet and laptop sizes
-- A problem we found and fixed: [choose one you can explain]
+- A problem we found and fixed: online, the ambulances drove in straight lines across houses, because the free road service did not answer our server. Now our server keeps the roads itself
 
 ### 12. Limitations
 - A student prototype, not a real emergency service
@@ -84,7 +86,7 @@ The finished slides are in the folder `presentation` on the computer of the team
 
 ### 14. Thank you
 - SMARTCARE: one platform, complete healthcare
-- Website: [public address]
+- Website: smartcare-tan.vercel.app
 - Questions?
 
 ---
@@ -98,10 +100,15 @@ The finished slides are in the folder `presentation` on the computer of the team
    - Link **ABHA (practice version, marked DEMO)** and claim an offer into the **Benefits Wallet**.
    - Book a doctor appointment using **TEST MODE** Razorpay verification and observe double-booking protection.
    - Trigger **Emergency SOS** -> show assigned `DEMO / SIMULATED` ambulance + matched hospital.
-4. **Log in as Ambulance Driver (`demo.driver@example.org`)** -> send a GPS ping (labelled `DEMO GPS`) -> complete the trip.
-5. **Log in as Super Admin** with the private account you created using `backend\scripts\create_super_admin.py` (there is no public Super Admin login) -> verify pending providers and inspect the security `audit_logs`.
+4. **Demo ambulance, live** (still as the sample patient):
+   - Open **Ambulance Tracking**, press **Book ambulance** or choose a pickup point, for example Sapthagiri NPS University.
+   - Choose an ambulance in the list and press **Confirm demo booking**. Show the blue way, the minutes and the kilometres.
+   - In a second browser window, log in as `demo.fleet@example.org`: **Ambulance operations** shows the same trip. Press **Start test bookings** to show many trips at once.
+   - Say aloud: the vehicles are simulated, in a real emergency we call 112.
+5. **Log in as Ambulance Driver (`demo.driver@example.org`)** -> send a GPS ping (labelled `DEMO GPS`) -> complete the trip.
+6. **Log in as Super Admin** with the private account you created using `backend\scripts\create_super_admin.py` (there is no public Super Admin login) -> verify pending providers and inspect the security `audit_logs`.
 
-All demo accounts use the password `SmartCare@2026` and contain fictional data only: `demo.doctor@`, `demo.hospital@`, `demo.lab@` and `demo.pharmacy@example.org`.
+All demo accounts use the password `SmartCare@2026` and contain fictional data only: `demo.doctor@`, `demo.hospital@`, `demo.lab@`, `demo.fleet@` and `demo.pharmacy@example.org`.
 
 ## Part C: Low-Cost Physical Demonstration Concept (Optional for Faculty Review)
 - Display an **ESP32 / smartphone GPS beacon** or **printed Emergency Health QR ID card** alongside the Android & Web dashboards: scanning the printed QR ID card opens the authorized minimized emergency snapshot (`name`, `blood_group`, `allergies`, `emergency_contacts`) without exposing full medical records. Clearly label physical demo props as educational prototypes.
