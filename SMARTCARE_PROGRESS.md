@@ -1,0 +1,362 @@
+# SMARTCARE — Progress Log
+
+This file is the hand-over point if work is interrupted. Read it first, then continue from **Exact next action**.
+
+_Last updated: 2026-12-13 (Stage 10 preparation finished; going online waits for the owner's accounts and approval)_
+
+## Resume point (read this first)
+**Completed:** Stages 1–7: audit, foundation, auth & security, dashboards, hospitals & doctors, ambulance & GPS
+tracking, diagnostics & pharmacy. Each has a report: `SMARTCARE_STAGE{2,3,4,5,6,7}_REPORT.md`.
+
+**Also completed (extra request, 2026-12-12):** real healthcare directory, 218 places and 16 ambulance services within
+10 km of Sapthagiri College, imported into the live database. Report: `SMARTCARE_REAL_DIRECTORY_REPORT.md`; brief:
+`docs/real_healthcare_directory_brief.md`.
+
+**Also completed:** UI/UX redesign (`SMARTCARE_UI_REDESIGN_REPORT.md`), Stage 8 records & AI (`SMARTCARE_STAGE8_REPORT.md`) and
+Stage 9 remaining features (`SMARTCARE_STAGE9_REPORT.md`).
+
+**The owner's full brief** (sections 1-31) is saved in `docs/master_brief.md`. Check every stage against it.
+
+**Now:** Stage 10 is prepared and tested on this computer (`SMARTCARE_STAGE10_REPORT.md`). **SMARTCARE is not online yet.**
+Creating accounts, uploading to GitHub and deploying wait for the owner's approval. Steps: `docs/deployment_guide.md`.
+
+**Pending:**
+- Stage 10, last part: accounts, upload, deployment, check of the public website, `SMARTCARE_FINAL_REPORT.md`
+
+**Files modified in the last stage:** listed at the end of `SMARTCARE_STAGE10_REPORT.md`.
+
+**Errors / unresolved:** no failing tests. Open issues are in "Known issues (open)" below. One needs the owner's
+decision: the Android app pre-fills an old demo e-mail, and Android must not be changed without approval.
+
+**Tests completed:** 294 of 294 backend tests pass (2026-12-13, Stage 10); online-like run (production mode, two addresses, Vercel rules): 47/47, 38/38, 38/38, 56/56, 13/13, 33/33. 269 backend tests after Stage 9; Stage 9 in real browsers: video call 38/38, other pages 57/57, hospital request 13/13, phone and dark 33/33; older scenarios again 47/47 and 38/38; start on a DB copy 28/28 with 0 of 12 accounts changed. After Stage 8: 229 tests; Stage 8 browser scenario 38/38, phone 13/13, dark 19/19; start on a DB copy 11/11 with 0 of 12 accounts changed. Earlier: 180 after the redesign; 47/47 checks of a full working day in a real browser (sign-up to finished ambulance trip); 176 after the directory; 154 after Stage 7; DB-copy start 17/17; 32/32 screen checks in a hidden Edge browser. After Stage 6: 133 backend tests pass (2026-12-11 22:05); Stage 6 start on a DB COPY OK (14/14, migrations 0003→0005, 0 non-demo accounts changed); earlier: 124 after Stage 5; frontend build OK; Stage 5 start on a DB COPY OK (14/14 checks, 0 non-demo accounts changed); scale test 1,000 hospitals x 50 staff OK.
+
+**Live DB:** at migration 0006 since the directory import (2026-12-12 17:07); 224 hospitals rows = 218 real + 6 demo; all 11 accounts unchanged. The next start of the app adds the 11 demo catalogue records of Stage 7.
+
+**Tests remaining:**
+- Real Gemini, Tesseract and S3 storage (tested only with stand-ins so far).
+- The web app has no automated UI tests in the project (the browser checks were run from outside the project).
+- A real PostgreSQL (Neon), Gunicorn, Render and Vercel: possible only with the owner's accounts.
+
+**Exact next step:** see "Exact next action" at the end of this file.
+
+**Live data safety:** `backend/storage/smartcare_hfr.db` is written only by the owner's running app. Stage 4-5 checks ran on DB copies in the session scratchpad. Tests use temporary databases.
+
+## Ground rules (from the owner's master prompt)
+- Work stage by stage (2 → 10) without waiting between stages; stop only for risky, paid or irreversible actions (deploying, creating accounts, pushing to GitHub, deleting source data).
+- Never delete or overwrite existing user data. `backend/storage/dev_firestore.json` is read-only (import source).
+- Android is frozen (no changes without approval).
+- Demo data: fictional names, example.org e-mails, non-dialable phones, no fabricated government/council IDs, classification SIMULATED_DEMO, never shown as verified.
+
+## Backups
+| When | File | Verified |
+|---|---|---|
+| 2026-12-11 15:17 (before Stage 2) | `D:\SMARTCARE_BACKUPS\SMARTCARE_full_backup_2026-12-11_1517_before_stage2.zip` (24.6 MB, 8,562 entries incl. node_modules) | Entry count = disk (7,920 files + 641 dirs + root); SHA-256 of both databases, both JSON stores and 2 source files match |
+| 2026-12-11 16:30 (before Stage 3) | `D:\SMARTCARE_BACKUPS\SMARTCARE_full_backup_2026-12-11_1630_before_stage3.zip` (24.8 MB, 8,595 entries) | Entry count verified |
+| 2026-12-11 17:18 (before the Stage 3 real-data startup) | `D:\SMARTCARE_BACKUPS\db_only_2026-12-11_1718_before_stage3_startup\` (`smartcare_hfr.db` 634,880 B, `dev_firestore.json` 25,055 B) | SHA-256 equal to the live files at copy time |
+| 2026-12-11 20:21 (before Stage 4) | `D:\SMARTCARE_BACKUPS\SMARTCARE_full_backup_2026-12-11_2021_before_stage4.zip` (24.3 MB) | 7,970 file entries = files on disk; DB entry 638,976 B |
+| 2026-12-11 20:40 (before the Stage 4 real-data startup) | `D:\SMARTCARE_BACKUPS\db_only_2026-12-11_2040_before_stage4_startup\` | SHA-256 equal to the live files |
+| 2026-12-11 21:21 (before the first Stage 5 start of the live DB) | `D:\SMARTCARE_BACKUPS\db_only_2026-12-11_2121_before_stage5_startup\smartcare_hfr.db` | SQLite online backup; integrity ok; 11 users; alembic 0003 |
+| 2026-12-11 21:43 (before Stage 6) | `D:\SMARTCARE_BACKUPS\SMARTCARE_full_backup_2026-12-11_2143_before_stage6.zip` (24.6 MB) | 7,992 files = entries; zip test OK; DB via online backup, integrity ok, 11 users |
+| 2026-12-12 14:40 (before Stage 7) | `D:\SMARTCARE_BACKUPS\SMARTCARE_full_backup_2026-12-12_1440_before_stage7.zip` | 8,001 files = entries; zip test OK; DB integrity ok, 11 users |
+| 2026-12-12 15:06 (before the UI redesign) | `D:\SMARTCARE_BACKUPS\SMARTCARE_full_backup_2026-12-12_1506_before_ui_redesign.zip` | zip test OK; DB integrity ok |
+| 2026-12-12 17:06 (before the directory import) | `D:\SMARTCARE_BACKUPS\SMARTCARE_full_backup_2026-12-12_1706_before_directory_import.zip` | 8,048 files = entries; zip test OK; DB integrity ok, 11 users |
+| 2026-12-12 20:57 (before Stage 8) | `D:\SMARTCARE_BACKUPS\SMARTCARE_full_backup_2026-12-12_2057_before_stage8.zip` | 8,056 files = entries; zip test OK; DB integrity ok, 12 users |
+| 2026-12-12 21:49 (after Stage 8) | `D:\SMARTCARE_BACKUPS\SMARTCARE_full_backup_2026-12-12_2149_after_stage8.zip` | 8,076 files = entries; zip test OK; DB integrity ok, 12 users |
+| 2026-12-13 09:22 (before Stage 9) | `D:\SMARTCARE_BACKUPS\SMARTCARE_full_backup_2026-12-13_0922_before_stage9.zip` | 8,077 files = entries; zip test OK; DB integrity ok, 12 users |
+| 2026-12-13 10:43 (after Stage 9) | `D:\SMARTCARE_BACKUPS\SMARTCARE_full_backup_2026-12-13_1043_after_stage9.zip` | 8,095 files = entries; zip test OK; DB integrity ok, 12 users |
+| 2026-12-13 11:28 (before deployment) | `D:\SMARTCARE_BACKUPS\SMARTCARE_full_backup_2026-12-13_1128_before_deployment.zip` | 8,104 files = entries; zip test OK; DB integrity ok, 12 users |
+| 2026-12-11 20:52 (before Stage 5) | `D:\SMARTCARE_BACKUPS\SMARTCARE_full_backup_2026-12-11_2052_before_stage5.zip` (24.5 MB) | 7,978 entries = files on disk; zip test OK. The owner's server was running, so the DB was copied with SQLite's online backup (integrity "ok", 10 users). Script: `backup_project.py` in the session scratchpad |
+
+Git is **not installed** — see `docs/version_control_setup.md` (written in Stage 2) for installation.
+
+## Stage status
+| Stage | Status |
+|---|---|
+| 1 Audit | Done — `SMARTCARE_PROJECT_AUDIT.md` |
+| 2 Foundation | **Done** (report: `SMARTCARE_STAGE2_REPORT.md`) |
+| 3 Auth & security | **Done** (report: `SMARTCARE_STAGE3_REPORT.md`) |
+| 4 Dashboards | **Done** (report: `SMARTCARE_STAGE4_REPORT.md`) |
+| 5 Hospitals & doctors | **Done** (report: `SMARTCARE_STAGE5_REPORT.md`) |
+| 6 Ambulance & maps | **Done** (report: `SMARTCARE_STAGE6_REPORT.md`) |
+| 7 Diagnostics & pharmacy | **Done** (report: `SMARTCARE_STAGE7_REPORT.md`) |
+| Real healthcare directory (extra request) | **Done** (report: `SMARTCARE_REAL_DIRECTORY_REPORT.md`) |
+| UI/UX redesign (extra request) | **Done** (report: `SMARTCARE_UI_REDESIGN_REPORT.md`) |
+| 8 Records & AI | **Done** (report: `SMARTCARE_STAGE8_REPORT.md`) |
+| 9 Remaining features | **Done** (report: `SMARTCARE_STAGE9_REPORT.md`) |
+| 10 Testing & deployment | Preparation **done** (report: `SMARTCARE_STAGE10_REPORT.md`); deployment waits for the owner |
+
+## Stage 2 checklist
+- [x] Full dated ZIP backup (verified)
+- [x] `settings.py`: storage paths anchored to `backend/`; APP_ENV/IS_PRODUCTION; production refuses missing/placeholder/short secrets, debug, SQLite, JSON store
+- [x] Alembic configured (`backend/alembic.ini`, `backend/alembic/`), baseline `0001_baseline` (37 tables) + `0002_document_store`
+- [x] New tables: `app_documents`, `legacy_import_runs`, `seed_markers`
+- [x] `app/db/demo_identity.py`: fictional identities + exact-match corrections
+- [x] `app/db/migrations.py` (init_database: stamp legacy DBs, upgrade head)
+- [x] `app/db/hfr_seed.py` section-by-section seeder (+ session.py delegation)
+- [x] `seed_service.py` section markers + fictional names
+- [x] SQL document store (`app/services/document_store.py`) + backend switch in `firebase_service.py`
+- [x] Legacy JSON importer/verifier + CLI `backend/scripts/migrate_legacy_json_store.py`
+- [x] Error handlers, `run.py` debug via env, `wsgi.py`, Procfile, requirements; auth routes/middleware no longer
+      turn every database error into "503 temporarily unavailable" (central handler classifies it)
+- [x] Mock HFR / aggregation catalogues renamed to fictional identities (+ tests updated)
+- [x] Tests: 70 passed (33 existing + 37 new in `backend/tests/test_stage2_foundation.py`); frontend build OK;
+      real-data migration `verified_exact_match` (46 docs + 5 realtime paths); startup check OK on port 5056
+- [x] Docs: README, `.env.example`, `.gitignore`, `docs/database_migrations.md`, `docs/version_control_setup.md`
+
+## Stage 3 checklist
+- [x] Full dated ZIP backup + DB-only backup before the real-data startup
+- [x] SQL `users` = single source of truth for accounts (`user_service`); store `users` docs no longer written or read
+- [x] Seven roles: patient, doctor, hospital_admin, ambulance_driver, diagnostic_admin, pharmacy_admin, super_admin;
+      Super Admin cannot self-register; `scripts/create_super_admin.py` creates one privately
+- [x] Alembic `0003_role_model` (data only): hospital_staff + sub-role ambulance_driver → ambulance_driver (reversible)
+- [x] Central `access_control` module: ownership for appointments, payments, refunds, prescriptions, lab bookings,
+      trips, tracking sessions, ambulances, records, emergency QR; hospital ID linking (store `hosp-1` ↔ SQL `hfr-hosp-1`)
+- [x] JWT `jti` + logout revocation; authenticated Socket.IO joins (fleet, booking, WebRTC rooms)
+- [x] Rate limiting (login, register, OTP, ABHA, benefits, AI, public maps); shared `otp_service` (HMAC, TTL,
+      attempt lock; codes only in OTP_DEMO_MODE, else 503)
+- [x] Upload validation (type allow-list, magic bytes, size, safe filenames, server-decided MIME); 16 MB request cap;
+      security headers; CORS from settings
+- [x] Payments priced by the server and tied to doctor + booking; refunds owner/admin only
+- [x] GPS source labels (`simulated_demo` default); GPS pushes only for ambulances the caller may operate
+- [x] Demo accounts moved to `demo.<role>@example.org` + `+9100000900xx`; demo lab/pharmacy/driver accounts added;
+      no public Super Admin; exact-match corrections on demo-tagged rows only
+- [x] Frontend: role-based route guards, driver/diagnostics/pharmacy routes, registration for the new roles
+- [x] Tests: 102 passed (70 existing + 32 new in `backend/tests/test_stage3_security.py`); frontend build OK;
+      real-data startup OK; the 3 non-demo accounts are byte-for-byte unchanged
+- [x] Docs: README, `.env.example`, `docs/database_migrations.md`, `docs/dti_ppt_and_demo_script.md`
+
+## Known issues (open)
+- Drivers see every waiting booking (no hospital/zone scoping yet; needs zone data). Browser GPS pauses when the
+  driver's screen is locked (a native app would be needed; Android is frozen).
+- Later: changing e-mail/phone needs a verified OTP flow; role changes are deliberately not offered in the UI.
+- Later: no password reset flow; JWT kept in browser localStorage; rate limiter is in-memory, so `render.yaml` starts exactly one worker.
+- Payments stay TEST MODE: `test_verified_sig` is accepted only when PAYMENT_MODE is not live. Live mode checks the order,
+  the signature and the webhook signature, but was never tried with a real Razorpay account.
+- Android (frozen) pre-fills the old `patient@smartcare.in` e-mail, which no longer logs in — needs owner approval.
+- Local DB only: the old `user-admin-1` super admin still has the public demo password locally (its e-mail was moved
+  to `legacy.demo.superadmin@example.org`); production refuses to start a super admin with the public password.
+- Online, file uploads answer 503 STORAGE_NOT_CONFIGURED until S3-compatible storage is set up (Render's disk is temporary).
+- A real PostgreSQL has not been tried. Do it on Neon before the address is shared.
+- Root folder `D:\DTI PROJECT\storage\` is an older copy of the data (not used by the app any more); left untouched.
+
+## Requirements added by the owner during Stage 2 (do in the stage noted)
+- **Stage 5 — Complete hospital profile system:** every hospital card opens a detailed profile page with tabs
+  Overview · Doctors · Departments · Facilities · Staff · Location · Reviews. Show name, logo, address, city, state,
+  PIN, phone, e-mail, website, opening hours, map + directions, departments/specialisations, doctors (qualifications,
+  experience, fees, availability), staff directory with designations, facilities, emergency/ICU/diagnostic services,
+  bed & ambulance availability **only when real data exists**, verification status, source, last verified date,
+  appointment + ambulance booking buttons. Hospital admins manage their own hospital. Simulated hospitals show
+  **SIMULATED DEMO DATA** and are never shown as verified. Data must come from the backend/database (no hard-coded
+  frontend details). Existing page to extend: `web/src/pages/HospitalProfilePage.jsx`.
+- **Stage 6 — Real-time ambulance GPS tracking module** (extend the existing SQL booking flow, `AmbulanceBookingPanel.jsx`,
+  `AmbulanceBookingMap.jsx`, `AmbulanceDriverDashboard.jsx`, `LiveAmbulanceMap.jsx`, booking/driver Socket.IO rooms in
+  `emergency_routes.py`; no new app):
+  - Patient: "Live Tracking" button after assignment; Leaflet/OSM map with pickup, live ambulance, destination; animated
+    marker; remaining distance, ETA, driver + vehicle, booking status; auto-update; visible *reconnecting* state.
+  - Driver: Start Trip / Start Sharing Location; Geolocation API permission; send lat, lng, accuracy, speed, timestamp
+    every 3–5 s while active; stop on completion/cancel; handle denied/unavailable GPS and poor signal; never fabricate.
+  - Backend: authenticated GPS update + tracking endpoints; driver must be assigned to the booking; latest position +
+    timestamp stored in SQL; broadcast only to the owning patient, assigned driver and permitted hospital staff; never
+    to public rooms; rate limiting, validation, stale-location detection.
+  - Routing: configurable OSRM; real route when routing succeeds; straight-line estimate clearly labelled approximate;
+    never invent routes/coordinates/ETAs; no Google Maps requirement.
+  - Tracking states: WAITING_FOR_DRIVER, DRIVER_ASSIGNED, GPS_PERMISSION_REQUIRED, LIVE_TRACKING, LOCATION_STALE,
+    CONNECTION_LOST, ARRIVED_AT_PICKUP, PATIENT_PICKED_UP, ARRIVED_AT_HOSPITAL, COMPLETED, CANCELLED.
+  - DEMO TRACKING mode for presentations: simulated marker only in demo mode, never mixed with real GPS, visible DEMO label.
+  - UI: large map, ambulance marker + route, driver card, ETA + distance, status, call driver, share tracking /
+    emergency contact, GPS signal indicator. State clearly: college prototype, not an emergency dispatch service; call 112.
+  - Tests: real GPS updates, driver authorisation, booking ownership, multiple simultaneous bookings, Socket.IO
+    reconnection, permission denied, stale GPS, completion + cancellation, demo-mode separation.
+- **Stage 3 — demo accounts:** move demo logins to example.org e-mails and non-dialable phones (currently
+  `*@smartcare.in` and +91 98765 4321x), add demo Diagnostic/Pharmacy/Driver accounts, no public Super Admin credentials.
+- **Stage 5 — fake government IDs:** seeded hospitals still carry real-format ABDM HFR facility IDs (`IN29100001xx`);
+  replace with non-government demo identifiers and introduce GENUINE_VERIFIED / GENUINE_UNVERIFIED / SIMULATED_DEMO.
+
+## Stage 4 plan (in progress)
+Backup: `D:\SMARTCARE_BACKUPS\SMARTCARE_full_backup_2026-12-11_2021_before_stage4.zip`; 7,970 file entries,
+matching the disk count; DB included.
+Master prompt sources: §4 role system, §5 patient dashboard, §7 doctor dashboard, §9 driver dashboard,
+§22 admin dashboards, §28 Stage 4.
+- [x] Shared UI, written but not yet build-checked:
+  - `web/src/components/StatusViews.jsx`: useApiResource, SectionState, ActionMessage, PlannedModule, ErrorBoundary,
+    NotFoundPage
+  - `AccountProfilePanel.jsx`
+  - App.jsx: crash guard per route, 404, `/dashboard` redirect, "server unreachable" retry
+  - api.js: session-ended event and `apiDownload`
+  - AuthContext: sessionNotice, updateUser; LoginPage shows why the session ended
+- [x] Doctor dashboard → `web/src/dashboards/DoctorDashboard.jsx` (old function removed from RoleDashboards.jsx)
+- [x] Hospital dashboard:
+  - per-part loading errors + Retry; My Account tab
+  - REMOVED made-up capacity defaults ("18 ICU / 42 General Beds", ICU 20/8, ventilators 6, trauma "Level-1")
+  - backend validates capacity numbers (was a 500 error)
+- [x] Super Admin dashboard: per-part errors + Retry, verify buttons report failures; new tabs Users & Roles,
+      Audit Logs, System & Integrations, My Account (`web/src/dashboards/AdminPanels.jsx`)
+- [x] Backend (done; 10 tests in `backend/tests/test_stage4_dashboards.py` pass):
+  - `PATCH /api/appointments/<id>/respond` (accept/reject/complete): own doctor, managing hospital admin, super admin
+  - `GET /api/records/shared-with-me`: records shared by active consent, no file contents
+  - `PATCH /api/auth/profile`: name and language only; e-mail, phone and role are refused
+  - `GET /api/admin/users` (phones masked), `PATCH /api/admin/users/<id>/status` (reason required, audited; own
+    account and super admins protected), `GET /api/admin/audit-logs`
+  - Benefit moderation now validates its status and is audited
+  - "rejected" added to the inactive appointment statuses (no care relationship)
+- [x] Checked the "verified doctor reverts to pending after login" bug: fixed since Stage 3 (single user store);
+      regression test added
+- [x] Patient dashboard:
+  - the 13 data sources load independently (was all-or-nothing)
+  - 8 buttons without error handling now show errors (`guard`)
+  - vault download checks for errors
+  - ABHA box no longer pre-filled with a made-up ABHA ID
+  - new tab "My Profile & History" (`PatientHistoryPanel.jsx`): medical profile + emergency contacts, booking
+    history, payment history
+- [x] Diagnostic / Pharmacy dashboards: per-section loading/error/retry, My Account tab, honest Stage 7 list
+- [x] Driver dashboard: already handles errors; left for the Stage 6 GPS rebuild
+- [x] Emergency contacts validated (name/relation/phone, ≤120 chars each)
+- [x] Tests: 114 passed (102 + 12 in `test_stage4_dashboards.py`); compileall OK; frontend build OK (1,694 modules)
+- [x] DB-only backup `D:\SMARTCARE_BACKUPS\db_only_2026-12-11_2040_before_stage4_startup\` (SHA-256 verified);
+      real-data startup on port 5058: 17/17 checks, no errors logged; the 3 non-demo accounts are unchanged
+- [x] Report `SMARTCARE_STAGE4_REPORT.md`. **Stage 4 DONE.**
+
+## Stage 5 plan (DONE)
+Live data found (read-only check):
+- SQL `hospitals`: 6 rows, all `is_mock_data`, all marked verified, with fake `IN29…` HFR IDs (identifiers
+  table says "verified") and "NABH Accredited (Mock …)" labels
+- SQL `doctors`: 7, all verified; store `hospitals` hosp-1..3 verified; `doctor_profiles` doc-1 verified
+- The owner's server was running during Stage 5 (PID 2348 + vite): do not stop it; test on copies of the DB.
+
+Steps:
+- [x] A. Honesty (backend done; UI label for demo accounts still to do in C):
+  - `app/services/data_classification.py` (classify, label_document, is_bookable_doctor, refusal error)
+  - `demo_identity._simulated_hospital_corrections` + store corrections: exact-match, demo-only, idempotent
+    (fake HFR IDs → `DEMO-HFR-HOSP-n` references, verified → `simulated_demo`, mock NABH labels removed,
+    store hosp-1..3 lose the invented registration numbers/ratings, doc-1 not verified)
+  - Seeds (`hfr_seed.py`, `seed_service.py`) now write the honest values
+  - Booking uses `is_bookable_doctor` (verified OR labelled demo); verification endpoints (doctor, store
+    hospital, SQL hospital, staff) refuse simulated records (`SIMULATED_RECORD_NOT_VERIFIABLE`); admin
+    pending lists exclude demo records; disease map / treatment catalogue list demo treatments separately
+  - Hospital search/detail: classification fields, no ABDM ID / accreditation for demo hospitals,
+    unknown ICU capacity is null (not 0), demo capacity labelled "SIMULATED DEMO VALUES"
+  - Tests: `tests/test_stage5_hospitals.py` (4) + 2 updated expectations; those 3 files: 11 passed
+- [x] D (partly). `/api/doctors` filters: q, speciality, hospital_id, city, state, max_fee, mode,
+      available_only, verification; labels + `is_bookable` (SQL directory doctors not added yet)
+- [x] B. `GET /api/hospitals/<id>/profile` (`app/services/hospital_profile_service.py`): either ID; overview,
+      doctors (no duplicates, demo doctors labelled + bookable), departments, facilities, staff, location
+      (OSM + Google directions links), reviews ("not available yet"), actions (appointment / ambulance).
+      `PATCH /api/hospitals/<id>/profile`: own hospital only; opening hours + phone/email/website/logo
+      (contact locked on demo hospitals). Alembic `0004_hospital_profile_fields` (add-only, nullable):
+      hospitals.opening_hours/logo_url; hospital_staff.staff_role/contact/employment_status/data_classification.
+      Applies to the live DB only when the owner restarts the backend (AUTO_MIGRATE).
+- [x] G. `/admin/hospital-dashboard` finds the hospital via `managed_hospital_ids` (both IDs)
+- Tests: `test_stage5_hospitals.py` 7 passed
+- [x] C. `HospitalProfilePage.jsx` rewritten on the profile API: tabs Overview · Doctors · Departments ·
+      Facilities · Staff · Location · Reviews; booking form kept (fixed: store doctors' fee was read from the
+      wrong field; header crashed while loading); admin "Edit hospital details" for own hospital; demo account
+      shows "simulated demo account" (AccountProfilePanel, admin user table). Build OK (1,694 modules).
+- [x] D. Doctor discovery filters (name, specialty, hospital, city, state, fee, mode, availability, verification) + bookable flag; invalid filters give 422
+- [x] E. `backend/scripts/generate_demo_hospitals.py`: deterministic, idempotent, DRY RUN by default,
+      `--apply`, `--hospitals N` (≤2000), `--staff-per-hospital M` (≤100), `--start`; all SIMULATED_DEMO
+      (names "(DEMO 0001)", example.org, +91-00000-…, no government IDs); never runs automatically
+- [x] F. Imports: CSV/JSON preview, duplicate detection, rejected-row report and history already existed.
+      Added Excel (.xlsx) via a stdlib reader (`app/utils/xlsx_reader.py`, no new package): multipart upload
+      or `raw_base64` JSON; admin import page accepts .xlsx. CSV upload now strips an Excel BOM.
+- Tests: `test_stage5_hospitals.py` 9 passed (generator + Excel import added)
+- [x] H. Tests (124 pass), build OK, real-data check on a DB copy 14/14 with 0 non-demo accounts changed, scale test 1,000 x 50, report written
+
+## Stage 6 plan (DONE)
+Requirements: see "Stage 6 - Real-time ambulance GPS tracking module" above + master prompt (ambulance/maps).
+- [x] Backup `D:\SMARTCARE_BACKUPS\SMARTCARE_full_backup_2026-12-11_2143_before_stage6.zip` (7,992 files = entries,
+      zip test OK, DB snapshot integrity ok, 11 users)
+- [x] Backend:
+  - Alembic `0005_ambulance_tracking_fields` (add-only, nullable): sessions gps_status / gps_status_at /
+    last_location_at; location_updates accuracy_m / device_timestamp / speed_reported
+  - `app/services/ambulance_tracking_service.py`: 11 tracking states, stale after 30 s / lost after 120 s,
+    OSRM/ORS road route or a straight line labelled APPROXIMATE, signed share links
+  - `emergency_routes.py`:
+    - GPS push: accuracy, fix time, rate limit 40/min, 409 TRACKING_ENDED
+    - new endpoints: `GET /ambulance/bookings/<id>/tracking`, `POST .../gps-status`, `POST .../share`,
+      `GET /ambulance/track/shared/<token>`
+    - legacy SOS is DEMO only: demo units and demo hospitals, no invented hospital point
+    - trip share link and trip socket room need a token
+    - generic GPS: allow-list; demo units are always DEMO; genuine units never get simulated GPS; no invented speed
+  - Demo fleet (prov-mock-1, drv-1, amb-1..4) relabelled `simulated_demo` (seed + exact-match correction);
+    drivers/providers of demo data cannot be verified (409)
+  - `osm_service` route fallback: straight line labelled APPROXIMATE (was an invented curved "corridor")
+- [x] Tests: `tests/test_stage6_tracking.py` (9) pass; 4 older tests updated for the intended changes
+- [x] Frontend: `LiveBookingTracker.jsx` (patient "Live Tracking" button, hospital view, shared page
+      `/track/booking/:token`), driver dashboard GPS (3-5 s fixes, permission denied/unavailable/weak signal,
+      auto-stop), LiveAmbulanceMap (animated marker, accuracy circle, signal colours, approximate route style),
+      LiveTrackPage/PatientDashboard use share links + tokens. Build OK.
+- [x] Full suite 133 passed; DB copy start 14/14 (0003→0005, demo fleet relabelled, 0 non-demo accounts changed,
+      0 errors); docs (API, migrations, OSM); report `SMARTCARE_STAGE6_REPORT.md`. **Stage 6 DONE.**
+
+## Stage 7 plan (DONE)
+Requirements: master prompt sections 11, 12, 21, 22. No database migration is needed (document store).
+- [x] Backend, 20 tests in `backend/tests/test_stage7_partners.py` pass:
+  - `app/routes/diagnostics_routes.py`, `pharmacy_routes.py`, `partner_admin_routes.py` (lab/pharmacy endpoints moved
+    out of `ecosystem_routes.py`, same URLs)
+  - `app/services/partner_service.py` (listing, privacy, input checks, notifications), `prescription_rules.py`,
+    `vault_service.py` (encryption shared with `records_routes.py`)
+  - Bug fixed: verifying a hospital now verifies its administrator's SQL account
+  - Demo catalogue seed `docs.demo_partner_catalogue.v1` (4 tests, 7 medicines, lab slots)
+- [x] Screens: diagnostic dashboard, pharmacy dashboard, patient "Lab Tests" and "Pharmacy" tabs, Super Admin
+      "Labs & Pharmacies" tab
+- [x] Full suite, frontend build, start on a DB copy, browser click-through, docs, `SMARTCARE_STAGE7_REPORT.md`
+
+## UI redesign plan (DONE)
+Brief: `docs/ui_redesign_brief.md` (includes the reference image in words and what cannot be copied honestly).
+- [x] 1. Full backup
+- [x] 2. Design system: colours (light + dark), typography, sidebar, top bar, shared cards and charts
+- [x] 3. Patient dashboard home and all patient tabs
+- [x] 4. Hospital discovery, hospital details, doctor discovery
+- [x] 5. Ambulance and emergency screens, booking panel, live tracker, shared tracking pages
+- [x] 6. Doctor, hospital admin, super admin, lab, pharmacy, driver dashboards; landing and login pages
+- [x] 7. Dark theme check on every screen; 8. phone check on every screen
+- [x] 9. Full tests, DB-copy start, browser click-through; 10. fixes and report
+
+Found and fixed during the redesign (tell the owner): the demo hospital's dashboard could show a non-demo person's
+appointment details, and `/api/hospitals` exposed staff invite codes. Real hospitals that used an invite code should get a new one.
+
+Also fixed while redesigning the dashboards: live connection refused on any address not listed in CORS_ORIGINS (would have
+broken live tracking after deployment); times shown 5.5 hours wrong; hospital names could run script inside map pop-ups;
+dark map tiles came from an unknown third-party site (removed); a hospital could not see drivers who joined with its staff
+code; a hospital without a map position could never receive an ambulance (form now asks for it); account theme was written
+back to the account at every login.
+
+## Stage 9 plan (DONE)
+Requirements: `docs/master_brief.md` sections 16-21. No new database migration: everything new is in `app_documents`.
+- [x] Full backup
+- [x] Server: online consultations (`services/consultation_service.py`, `routes/telemedicine_routes.py`), emergency ID
+      (`services/emergency_id_service.py`), blood donors (`routes/blood_routes.py`), insurance (`routes/insurance_routes.py`),
+      offers and ABHA (`routes/benefits_routes.py`), reminders (`services/reminder_service.py`), admin alerts, ambulance
+      messages, a hospital can ask to manage its listed entry, new review after a verified hospital changes its name
+- [x] 40 tests: `backend/tests/test_stage9_features.py`
+- [x] Screens: `VideoVisits.jsx`, `EmergencyId.jsx`, `EmergencyIdPage.jsx` (/emergency), `BloodDonors.jsx`,
+      `PatientInsurance.jsx`, `PatientCare.jsx` (ABHA, offers, medicines), `OfferCheck.jsx` (own offers), hospital claim form,
+      admin review item, "mark all as read", help texts
+- [x] Browser checks: video call with two browsers, all new pages on desktop, phone and dark
+- [x] Whole test suite, start on a copy of the live database, security review
+- [x] `SMARTCARE_STAGE9_REPORT.md`, docs, backup after Stage 9
+- Password reset stays open: it needs an e-mail or SMS service, which is NOT_CONFIGURED.
+
+## Stage 10 plan (preparation done, deployment open)
+Requirements: `docs/master_brief.md` sections 24, 25, 27, 28.
+- [x] PostgreSQL rules without PostgreSQL: all tests passed on SQLite made as strict (text lengths, number types, foreign keys)
+      and with rows in reversed order; the migrations generate valid PostgreSQL commands (40 tables). **A real PostgreSQL was
+      NOT tried yet**: do it on the owner's Neon database before the website goes public.
+- [x] Visitor address behind Render's proxy (`CLIENT_IP_HEADER`), `/api/health/live`, `/api/health/ready`, connection settings
+- [x] Sign-in limits count only wrong passwords; demo accounts cannot be locked by others; `REGISTRATIONS_PER_HOUR`
+- [x] The local JSON store is never copied into an online database by itself
+- [x] Nonsense input: 16,408 requests to every address, 0 crashes (77 addresses before); `check_json_body`
+- [x] Smaller website files: first file 1,013 kB -> 398 kB; "The server is waking up" message
+- [x] `render.yaml`, `web/vercel.json`, `backend/constraints.txt` (exact tested versions)
+- [x] Test like online (production mode, website and server on different addresses, Vercel's rules): video call 38/38, other
+      pages 56/56, hospital request 13/13, full working day 47/47, waking up
+- [x] Environment template (`.env.example`)
+- [x] Docs: deployment guide (GitHub, Neon, Render, Vercel), architecture, database, testing; final checklist
+- [x] Final test run, start on a copy of the live database, `SMARTCARE_STAGE10_REPORT.md`, backup
+- [ ] OWNER: approval and accounts (GitHub, Neon, Render, Vercel)
+- [ ] First on Neon: start the app on this computer with an empty Neon test database and repeat the browser checks
+- [ ] Deployment, check of the public website, `SMARTCARE_FINAL_REPORT.md` with the public address
+
+## Exact next action
+Wait for the owner's approval. Then follow `docs/deployment_guide.md` together, part by part: Git and GitHub (private
+repository), Neon, the PostgreSQL check on a Neon test database, Render, Vercel, check of the public website.

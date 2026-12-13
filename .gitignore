@@ -1,0 +1,49 @@
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+*.json.key
+*firebase-adminsdk*.json
+*service-account*.json
+*.pem
+*.key
+
+# Private data: databases, legacy JSON store, encrypted vault, uploads (contain personal data)
+backend/storage/
+storage/
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+dev_firestore.json
+uploads/
+
+# Backups and logs
+*.zip
+*.bak
+*.log
+SMARTCARE_BACKUPS/
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+.coverage
+htmlcov/
+
+# Node / React
+node_modules/
+web/dist/
+web/.vite/
+
+# Android / Gradle
+android/.gradle/
+android/build/
+android/app/build/
+*.apk
+*.aab
+local.properties

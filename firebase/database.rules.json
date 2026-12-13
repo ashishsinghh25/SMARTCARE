@@ -1,0 +1,17 @@
+{
+  "rules": {
+    "ambulance_locations": {
+      "$ambulanceId": {
+        ".read": "auth != null",
+        ".write": "auth != null && (auth.token.role == 'ambulance_provider' || auth.token.role == 'super_admin')",
+        ".validate": "newData.hasChildren(['lat', 'lng', 'updated_at', 'gps_source'])"
+      }
+    },
+    "active_trip_tracking": {
+      "$tripId": {
+        ".read": "auth != null",
+        ".write": "auth != null && (auth.token.role == 'ambulance_provider' || auth.token.role == 'super_admin')"
+      }
+    }
+  }
+}

@@ -1,0 +1,38 @@
+# The server (backend) on Render. In Render choose New > Blueprint and select this repository.
+# The steps are in docs/deployment_guide.md. This file contains no secrets: "sync: false" means that Render
+# asks you for the value, "generateValue" means that Render invents a strong random one.
+services:
+  - type: web
+    name: smartcare-api
+    runtime: python
+    plan: free
+    # The database (Neon) must be in the same region, otherwise every click becomes slow.
+    region: singapore
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt -c constraints.txt
+    # Exactly one worker: live tracking, the waiting room and the sign-in limits are kept in its memory.
+    startCommand: gunicorn --workers 1 --threads 100 --timeout 120 --graceful-timeout 20 --bind 0.0.0.0:$PORT wsgi:app
+    healthCheckPath: /api/health/live
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.14.8
+      - key: APP_ENV
+        value: production
+      # The connection string from Neon (direct connection, not the one with "-pooler").
+      - key: DATABASE_URL
+        sync: false
+      # The address of the website, for example https://your-name.vercel.app
+      - key: CORS_ORIGINS
+        sync: false
+      - key: SECRET_KEY
+        generateValue: true
+      - key: JWT_SECRET_KEY
+        generateValue: true
+      # Keep a safe copy of this one: without it nobody can open the stored health files again.
+      - key: VAULT_ENCRYPTION_KEY
+        generateValue: true
+      # This is a labelled demonstration without e-mail and SMS, so practice codes are shown on the screen.
+      - key: OTP_DEMO_MODE
+        value: "true"
+      - key: SEED_DEMO_DATA
+        value: "true"

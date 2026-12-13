@@ -1,0 +1,229 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Design tokens. Channels ("R G B") so Tailwind can add transparency; --sc-* are ready-made colours
+   for maps, charts and inline styles. */
+:root,
+.light {
+  --sc-primary-rgb: 37 99 235; /* #2563EB */
+  --sc-primary-hover-rgb: 29 78 216;
+  --sc-primary-text-rgb: 29 78 216; /* a little darker, so small blue text is easy to read on tinted boxes */
+  --sc-secondary-rgb: 139 92 246; /* #8B5CF6 */
+  --sc-secondary-text-rgb: 109 63 224;
+  --sc-bg-rgb: 243 245 249; /* #F3F5F9 */
+  --sc-surface-rgb: 255 255 255;
+  --sc-elevated-rgb: 243 245 249;
+  --sc-text-rgb: 17 24 39; /* #111827 */
+  --sc-muted-rgb: 75 85 99;
+  --sc-border-rgb: 226 231 240;
+  --sc-danger-rgb: 220 38 38; /* #DC2626 */
+  --sc-danger-text-rgb: 200 30 30;
+  --sc-warning-rgb: 217 119 6;
+  --sc-warning-text-rgb: 154 75 6;
+  --sc-success-rgb: 22 163 106; /* #16A36A */
+  --sc-success-text-rgb: 11 115 72;
+  --sc-nav-rgb: 13 18 30;
+  --sc-chart-1: #2563eb;
+  --sc-chart-2: #16a36a;
+  --sc-chart-3: #8b5cf6;
+  color-scheme: light;
+}
+
+.dark {
+  --sc-primary-rgb: 37 99 235;
+  --sc-primary-hover-rgb: 59 116 240;
+  --sc-primary-text-rgb: 130 177 255;
+  --sc-secondary-rgb: 139 92 246;
+  --sc-secondary-text-rgb: 188 166 255;
+  --sc-bg-rgb: 12 15 20; /* deep charcoal */
+  --sc-surface-rgb: 19 27 43; /* dark navy cards */
+  --sc-elevated-rgb: 28 38 58;
+  --sc-text-rgb: 243 246 251;
+  --sc-muted-rgb: 164 176 196;
+  --sc-border-rgb: 40 52 74;
+  --sc-danger-rgb: 220 38 38;
+  --sc-danger-text-rgb: 255 143 143;
+  --sc-warning-rgb: 245 158 11;
+  --sc-warning-text-rgb: 251 191 90;
+  --sc-success-rgb: 22 163 106;
+  --sc-success-text-rgb: 88 214 158;
+  --sc-nav-rgb: 9 12 18;
+  --sc-chart-1: #3b82f6;
+  --sc-chart-2: #16a36a;
+  --sc-chart-3: #8b5cf6;
+  color-scheme: dark;
+}
+
+:root {
+  --sc-primary: rgb(var(--sc-primary-rgb));
+  --sc-primary-hover: rgb(var(--sc-primary-hover-rgb));
+  --sc-secondary: rgb(var(--sc-secondary-rgb));
+  --sc-bg: rgb(var(--sc-bg-rgb));
+  --sc-surface: rgb(var(--sc-surface-rgb));
+  --sc-surface-elevated: rgb(var(--sc-elevated-rgb));
+  --sc-text-primary: rgb(var(--sc-text-rgb));
+  --sc-text-secondary: rgb(var(--sc-muted-rgb));
+  --sc-border: rgb(var(--sc-border-rgb));
+  --sc-danger: rgb(var(--sc-danger-rgb));
+  --sc-warning: rgb(var(--sc-warning-rgb));
+  --sc-success: rgb(var(--sc-success-rgb));
+}
+
+* {
+  border-color: var(--sc-border);
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  font-family: "Inter", system-ui, -apple-system, sans-serif;
+  font-feature-settings: "cv11", "ss03";
+  background-color: var(--sc-bg);
+  color: var(--sc-text-primary);
+}
+
+h1,
+h2,
+h3,
+h4,
+.font-display {
+  font-family: "Inter", system-ui, sans-serif;
+  letter-spacing: -0.017em;
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--sc-primary);
+  width: 1rem;
+  height: 1rem;
+  flex-shrink: 0;
+}
+
+:focus-visible {
+  outline: 2px solid var(--sc-primary);
+  outline-offset: 2px;
+}
+
+button:not(:disabled),
+summary,
+select {
+  cursor: pointer;
+}
+
+button,
+a {
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, box-shadow 140ms ease, opacity 140ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* The navy side panel scrolls on its own, with a quiet scrollbar. */
+.sc-nav-scroll::-webkit-scrollbar {
+  width: 5px;
+}
+
+.sc-nav-scroll::-webkit-scrollbar-thumb {
+  background: rgb(255 255 255 / 0.18);
+  border-radius: 99px;
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  .sc-nav-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(255 255 255 / 0.18) transparent;
+  }
+}
+
+/* Custom Leaflet overrides for clean real-world telemetry feel */
+.leaflet-container {
+  font-family: "Inter", system-ui, sans-serif !important;
+  background: var(--sc-surface-elevated) !important;
+}
+
+/* Dark theme: the normal OpenStreetMap pictures, darkened here instead of loaded from another company. */
+.leaflet-layer.sc-dark-tiles {
+  filter: invert(1) hue-rotate(180deg) brightness(1.08) contrast(0.88) saturate(0.65);
+}
+
+.leaflet-popup-content-wrapper,
+.leaflet-popup-tip {
+  background: var(--sc-surface) !important;
+  color: var(--sc-text-primary) !important;
+  border: 1px solid var(--sc-border);
+  box-shadow: 0 12px 30px -8px rgba(15, 23, 42, 0.25) !important;
+}
+
+.leaflet-bar {
+  border: 1px solid var(--sc-border) !important;
+  border-radius: 12px !important;
+  overflow: hidden;
+  box-shadow: 0 6px 18px -8px rgb(17 24 39 / 0.35) !important;
+}
+
+.leaflet-bar a {
+  background: var(--sc-surface) !important;
+  color: var(--sc-text-primary) !important;
+  border-color: var(--sc-border) !important;
+}
+
+.leaflet-control-attribution {
+  background: rgb(var(--sc-surface-rgb) / 0.85) !important;
+  color: var(--sc-text-secondary) !important;
+}
+
+.leaflet-control-attribution a {
+  color: inherit !important;
+}
+
+.leaflet-popup-content {
+  margin: 10px 12px !important;
+  font-size: 12px !important;
+}
+
+.sc-amb-marker {
+  transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes sc-radar {
+  0% {
+    transform: scale(0.85);
+    opacity: 0.75;
+  }
+  70% {
+    transform: scale(2.2);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(2.2);
+    opacity: 0;
+  }
+}
+
+.sc-radar-ring {
+  animation: sc-radar 2s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+/* Subtle clinical grid pattern for backgrounds */
+.bg-clinical-grid {
+  background-image: linear-gradient(to right, rgba(148, 163, 184, 0.08) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(148, 163, 184, 0.08) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+/* A long name inside a card must be cut off, not push the card wider than a phone screen. */
+@layer base {
+  :where(.grid) > * {
+    min-width: 0;
+  }
+}

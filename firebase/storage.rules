@@ -1,0 +1,31 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function validDocumentUpload() {
+      return request.resource.size <= 15 * 1024 * 1024
+        && request.resource.contentType.matches('application/pdf|image/.*|text/plain');
+    }
+
+    // Encrypted / private patient medical documents
+    match /medical_records/{userId}/{allPaths=**} {
+      allow read: if isSignedIn() && request.auth.uid == userId;
+      allow write: if isSignedIn() && request.auth.uid == userId && validDocumentUpload();
+      allow delete: if isSignedIn() && request.auth.uid == userId;
+    }
+
+    // Doctor & Hospital verification documents (upload by owner, reviewed by admins)
+    match /verifications/{role}/{userId}/{allPaths=**} {
+      allow read: if isSignedIn() && (request.auth.uid == userId || request.auth.token.role == 'super_admin');
+      allow write: if isSignedIn() && request.auth.uid == userId && validDocumentUpload();
+    }
+
+    // Default deny
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

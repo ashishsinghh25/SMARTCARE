@@ -1,0 +1,26 @@
+Flask>=3.1.0
+flask-cors>=5.0.0
+flask-socketio>=5.4.1
+simple-websocket>=1.1.0
+SQLAlchemy>=2.0.0
+alembic>=1.13.0
+psycopg2-binary>=2.9.9
+firebase-admin>=6.6.0
+razorpay>=1.4.2
+PyJWT>=2.10.0
+Werkzeug>=3.1.0
+cryptography>=44.0.0
+python-dotenv>=1.0.1
+requests>=2.32.0
+pypdf>=5.1.0
+pillow>=11.0.0
+pytesseract>=0.3.13
+pytest>=8.3.4
+google-genai>=1.0.0
+# Creates the downloadable PDF of a report analysis.
+reportlab>=4.2.0
+# S3-compatible file storage; only loaded when STORAGE_BACKEND=s3.
+boto3>=1.36.0
+# Production WSGI server (Linux hosts such as Render). gunicorn does not run on Windows, so it is
+# skipped there; use `python run.py` for local development.
+gunicorn>=23.0.0; platform_system != "Windows"

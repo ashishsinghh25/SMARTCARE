@@ -1,0 +1,2465 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Assumed Data Model (SMARTCARE Healthcare Ecosystem)
+    // ===============================================================
+    //
+    // Authority Model:
+    //   - Privileged roles are derived ONLY from Firebase Auth custom claims
+    //     (request.auth.token.role, request.auth.token.is_super_admin,
+    //     request.auth.token.hospital_id, request.auth.token.doctor_id,
+    //     request.auth.token.lab_id) set by the backend Admin SDK.
+    //   - Client-writable fields in /users cannot escalate privileges.
+    //   - Backend services use the Firebase Admin SDK (which bypasses rules)
+    //     for verified payment capture, Razorpay webhooks, blood donor matching,
+    //     benefit claim approvals, ABHA verification, and audit log ingestion.
+    //
+    // Consent Model:
+    //   - Active patient-to-provider consent documents are keyed deterministically
+    //     at /consent_records/{patient_user_id + '_' + grantee_id} so rules can
+    //     verify active, unexpired consent without cross-collection queries.
+    //
+    // Collections:
+    //   1. users/{userId}:
+    //      - id/uid (string, immutable), full_name (string, 1..160), email (optional string),
+    //        phone (optional string), role (enum, privileged), approved_roles (list, privileged),
+    //        is_super_admin (bool, privileged), verification_status (enum, privileged),
+    //        is_verified (bool, privileged), is_active (bool), preferred_language (optional string),
+    //        theme_preference (optional string), created_at (timestamp, immutable), updated_at (timestamp)
+    //   2. patient_profiles/{profileId}:
+    //      - user_id / patient_user_id (string, immutable), date_of_birth, gender, blood_group,
+    //        allergies (list), medical_history, existing_conditions (list), emergency_contacts (list),
+    //        address, city, state, pincode, latitude, longitude, created_at, updated_at
+    //   3. family_profiles/{familyId}:
+    //      - user_id / patient_user_id / guardian_user_id (string, immutable), linked_user_id,
+    //        full_name, relationship_type, date_of_birth, gender, blood_group, allergies (list),
+    //        conditions (list), emergency_contact, consent_level, created_at, updated_at
+    //   4. medicine_schedules/{scheduleId}:
+    //      - patient_user_id / user_id (string, immutable), family_member_id, medicine_name,
+    //        dosage, schedule_times (list), frequency, start_date, end_date, refill_threshold,
+    //        remaining_doses, source_prescription_id, taken_log (list), is_active, created_at, updated_at
+    //   5. medical_records/{recordId}:
+    //      - patient_user_id (string, immutable), family_member_id, category / record_type, title,
+    //        summary, record_date, provider_name, file_name, storage_key, mime_type, file_size_bytes,
+    //        checksum_sha256, is_encrypted, tags (list), created_at, updated_at
+    //   6. report_analyses/{analysisId}:
+    //      - patient_user_id (string, immutable), document_id, report_type, extracted_metrics (map),
+    //        plain_summary, terminology_explained (list), follow_up_questions (list),
+    //        disclaimer_acknowledged (bool), model_mode, created_at, updated_at
+    //   7. abha_connections/{abhaId}:
+    //      - user_id / patient_user_id (string, immutable), abha_address, abha_number_masked,
+    //        verification_method, verification_status (privileged), linked_at, metadata (map),
+    //        created_at, updated_at
+    //   8. consent_records/{consentId}:
+    //      - patient_user_id (string, immutable), grantee_type, grantee_id (immutable),
+    //        grantee_name, purpose, scope (list of allowed scopes), status (active|revoked|expired),
+    //        granted_at (immutable), expires_at, revoked_at, created_at, updated_at
+    //   9. benefit_wallet/{walletId}:
+    //      - user_id / patient_user_id (string, immutable), balance (number, server-managed),
+    //        points (int, server-managed), currency, total_saved_inr, updated_at, created_at
+    //  10. insurance_documents/{docId}:
+    //      - patient_user_id / user_id (string, immutable), insurer_name, policy_number_masked,
+    //        plan_name, sum_insured, coverage_details (map), exclusions (list),
+    //        required_claim_docs (list), storage_key, valid_until, created_at, updated_at
+    //  11. emergency_qr_tokens/{tokenId}:
+    //      - user_id / patient_user_id (string, immutable), token (string >= 24 chars, immutable),
+    //        is_active (bool), blood_group, allergies (list), emergency_contacts (list),
+    //        critical_conditions (list), expires_at, created_at, updated_at
+    //  12. doctor_profiles/{doctorId}:
+    //      - user_id (string, immutable), hospital_id, department_id, full_name, registration_number,
+    //        specialization, qualifications, experience_years, consultation_fee, telemedicine_enabled,
+    //        languages (list), bio, rating, verification_status (privileged), is_verified (privileged),
+    //        verified_by, verified_at, created_at, updated_at
+    //  13. doctor_verifications/{verificationId}:
+    //      - user_id (string, immutable), doctor_id, registration_number,
+    //        council_name, document_keys (list), verification_status (privileged), is_verified (privileged),
+    //        reviewer_notes (privileged), reviewed_by, reviewed_at, created_at, updated_at
+    //  14. hospitals/{hospitalId}:
+    //      - admin_user_id (string, immutable), name, registration_number, hospital_type, description,
+    //        address, city, state, pincode, latitude, longitude, phone, email, emergency_available,
+    //        icu_available, ambulance_available, rating, review_count, facilities (list),
+    //        specialties (list), disease_tags (list), verification_status (privileged),
+    //        is_verified (privileged), data_source, verified_by, verified_at, created_at, updated_at
+    //  15. hospital_verification/{verificationId}:
+    //      - admin_user_id (string, immutable), hospital_id, registration_number, license_number,
+    //        document_keys (list), verification_status (privileged), is_verified (privileged),
+    //        reviewer_notes (privileged), reviewed_by, reviewed_at, created_at, updated_at
+    //  16. hospital_staff/{staffId}:
+    //      - hospital_id (string, immutable), user_id, admin_user_id, full_name, role_title,
+    //        department_id, verification_status (privileged), is_verified (privileged),
+    //        is_active, created_at, updated_at
+    //  17. departments/{deptId}, specialties/{specId}, treatments/{treatId}, facilities/{facId}, hospital_sources/{sourceId}:
+    //      - hospital_id (string, immutable), admin_user_id, name/title, description,
+    //        verification_status (privileged), is_verified (privileged), created_at, updated_at
+    //  18. doctor_schedules/{scheduleId}, appointment_slots/{slotId}:
+    //      - doctor_id, hospital_id, day_of_week, start_time, end_time, slot_duration_mins,
+    //        is_telemedicine, is_active / is_available, booked_by_user_id, created_at, updated_at
+    //  19. appointments/{appointmentId}:
+    //      - patient_user_id, family_member_id, doctor_id, hospital_id, appointment_date,
+    //        slot_start, slot_end, visit_type, status, payment_status (server-managed),
+    //        reason, notes, cancellation_reason, created_at, updated_at
+    //  20. consultations/{consultationId}:
+    //      - appointment_id, patient_user_id, doctor_id, hospital_id, mode, room_token,
+    //        meeting_url, status, clinical_notes, started_at, ended_at, created_at, updated_at
+    //  21. prescriptions/{prescriptionId}:
+    //      - consultation_id, doctor_id, hospital_id, patient_user_id, diagnosis_summary,
+    //        medications (list), advice, follow_up_date, issued_at, created_at, updated_at
+    //  22. payments/{paymentId}:
+    //      - patient_user_id, doctor_id, hospital_id, appointment_id, lab_booking_id,
+    //        amount, currency, gateway, gateway_order_id, gateway_payment_id,
+    //        payment_status (server-managed), status (server-managed), created_at, updated_at
+    //  23. ambulances/{ambulanceId}, emergency_requests/{requestId}, trips/{tripId}, tracking_history/{trackId}:
+    //      - provider_user_id, driver_user_id, admin_user_id, patient_user_id, hospital_id,
+    //        ambulance_id, emergency_request_id, status, lat/lng, eta_minutes, created_at, updated_at
+    //  24. benefits/{benefitId}, benefit_claims/{claimId}:
+    //      - provider_user_id, provider_id, approval_status (privileged), is_active,
+    //        patient_user_id, benefit_id, status (server-approved), redeemed_at, created_at, updated_at
+    //  25. laboratories/{labId}, diagnostic_tests/{testId}, lab_bookings/{bookingId}, pharmacies/{pharmacyId}:
+    //      - owner_user_id, centre_id, test_id, patient_user_id, verification_status (privileged),
+    //        is_verified (privileged), status, payment_status (server-managed), created_at, updated_at
+    //  26. blood_donors/{donorId}, blood_requests/{requestId}:
+    //      - blood_donors: user_id (strictly private to owner + super_admin), blood_group, city, etc.
+    //      - blood_requests: requester_user_id, hospital_id, blood_group, units_needed, urgency, city, status (no PII)
+    //  27. notifications/{notificationId}:
+    //      - user_id (immutable), category, title, body, payload (map), is_read, read_at, created_at
+    //  28. audit_logs/{logId}:
+    //      - Append-only via backend Admin SDK; read-only for super_admin.
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Core Authentication & RBAC Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && userId is string && request.auth.uid == userId;
+    }
+
+    function isDocOwner() {
+      return isAuthenticated() &&
+             resource != null &&
+             'uid' in resource.data &&
+             request.auth.uid == resource.data.uid;
+    }
+
+    function uidUnchanged() {
+      return !('uid' in request.resource.data) ||
+             request.resource.data.uid == request.auth.uid;
+    }
+
+    function uidNotModified() {
+      return !('uid' in request.resource.data) ||
+             ('uid' in resource.data && request.resource.data.uid == resource.data.uid);
+    }
+
+    function isSuperAdmin() {
+      return isAuthenticated() &&
+             (
+               ('role' in request.auth.token && request.auth.token.role == 'super_admin') ||
+               ('is_super_admin' in request.auth.token && request.auth.token.is_super_admin == true)
+             );
+    }
+
+    function hasRole(roleName) {
+      return isAuthenticated() &&
+             (
+               ('role' in request.auth.token && request.auth.token.role == roleName) ||
+               ('roles' in request.auth.token &&
+                request.auth.token.roles is list &&
+                roleName in request.auth.token.roles)
+             );
+    }
+
+    function isDoctor() {
+      return hasRole('doctor');
+    }
+
+    function isHospitalAdmin() {
+      return hasRole('hospital_admin');
+    }
+
+    function isAmbulanceAdmin() {
+      return hasRole('ambulance_admin') || hasRole('ambulance_provider') || hasRole('hospital_admin');
+    }
+
+    function isAmbulanceDriver() {
+      return hasRole('ambulance_driver') || hasRole('ambulance_provider');
+    }
+
+    function isVerifiedRole(roleName) {
+      return hasRole(roleName) && (
+        ('is_verified' in request.auth.token && request.auth.token.is_verified == true) ||
+        (
+          exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.is_verified == true &&
+          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.verification_status == 'verified'
+        )
+      );
+    }
+
+    function isVerifiedDoctor() {
+      return isVerifiedRole('doctor') ||
+        (isDoctor() &&
+         'doctor_id' in request.auth.token &&
+         request.auth.token.doctor_id is string &&
+         exists(/databases/$(database)/documents/doctor_profiles/$(request.auth.token.doctor_id)) &&
+         get(/databases/$(database)/documents/doctor_profiles/$(request.auth.token.doctor_id)).data.verification_status == 'verified');
+    }
+
+    function isVerifiedHospitalAdmin() {
+      return isVerifiedRole('hospital_admin');
+    }
+
+    function isVerifiedLabAdmin() {
+      return isVerifiedRole('lab_admin');
+    }
+
+    // Verify if the authenticated user administers the referenced hospital
+    function isHospitalAdminFor(hospitalId) {
+      return isAuthenticated() &&
+             hospitalId is string &&
+             hospitalId.size() > 0 &&
+             (
+               (isHospitalAdmin() &&
+                'hospital_id' in request.auth.token &&
+                request.auth.token.hospital_id == hospitalId) ||
+               (exists(/databases/$(database)/documents/hospitals/$(hospitalId)) &&
+                get(/databases/$(database)/documents/hospitals/$(hospitalId)).data.admin_user_id == request.auth.uid)
+             );
+    }
+
+    function isVerifiedHospitalAdminFor(hospitalId) {
+      return isHospitalAdmin() &&
+             hospitalId is string &&
+             hospitalId.size() > 0 &&
+             exists(/databases/$(database)/documents/hospitals/$(hospitalId)) &&
+             get(/databases/$(database)/documents/hospitals/$(hospitalId)).data.verification_status == 'verified' &&
+             (
+               ('hospital_id' in request.auth.token && request.auth.token.hospital_id == hospitalId) ||
+               get(/databases/$(database)/documents/hospitals/$(hospitalId)).data.admin_user_id == request.auth.uid
+             );
+    }
+
+    // Verify if the authenticated user owns/represents the referenced doctor profile
+    function isDoctorOwner(doctorId) {
+      return isAuthenticated() &&
+             doctorId is string &&
+             doctorId.size() > 0 &&
+             (
+               request.auth.uid == doctorId ||
+               (isDoctor() &&
+                'doctor_id' in request.auth.token &&
+                request.auth.token.doctor_id == doctorId) ||
+               (exists(/databases/$(database)/documents/doctor_profiles/$(doctorId)) &&
+                get(/databases/$(database)/documents/doctor_profiles/$(doctorId)).data.user_id == request.auth.uid)
+             );
+    }
+
+    // Verify if the authenticated user owns the referenced laboratory
+    function isLabOwner(labId) {
+      return isAuthenticated() &&
+             labId is string &&
+             labId.size() > 0 &&
+             (
+               (hasRole('lab_admin') &&
+                'lab_id' in request.auth.token &&
+                request.auth.token.lab_id == labId) ||
+               (exists(/databases/$(database)/documents/laboratories/$(labId)) &&
+                get(/databases/$(database)/documents/laboratories/$(labId)).data.owner_user_id == request.auth.uid)
+             );
+    }
+
+    // Verify active emergency access for a doctor or hospital admin linked to an active request
+    function hasEmergencyAccess(patientUserId) {
+      return isAuthenticated() &&
+             (isDoctor() || isHospitalAdmin()) &&
+             'active_emergency_request_id' in resource.data &&
+             resource.data.active_emergency_request_id is string &&
+             resource.data.active_emergency_request_id.size() > 0 &&
+             exists(/databases/$(database)/documents/emergency_requests/$(resource.data.active_emergency_request_id)) &&
+             get(/databases/$(database)/documents/emergency_requests/$(resource.data.active_emergency_request_id)).data.patient_user_id == patientUserId &&
+             get(/databases/$(database)/documents/emergency_requests/$(resource.data.active_emergency_request_id)).data.status in ['pending', 'searching', 'dispatched', 'en_route', 'arrived', 'transporting'] &&
+             (
+               ('assigned_hospital_id' in get(/databases/$(database)/documents/emergency_requests/$(resource.data.active_emergency_request_id)).data &&
+                isHospitalAdminFor(get(/databases/$(database)/documents/emergency_requests/$(resource.data.active_emergency_request_id)).data.assigned_hospital_id)) ||
+               ('assigned_doctor_id' in get(/databases/$(database)/documents/emergency_requests/$(resource.data.active_emergency_request_id)).data &&
+                get(/databases/$(database)/documents/emergency_requests/$(resource.data.active_emergency_request_id)).data.assigned_doctor_id == request.auth.uid)
+             );
+    }
+
+    // Verify active, unexpired patient consent for the requesting doctor or hospital admin
+    function hasActiveConsent(patientUserId) {
+      let userConsentPath = /databases/$(database)/documents/consent_records/$(patientUserId + '_' + request.auth.uid);
+      return isAuthenticated() &&
+             patientUserId is string &&
+             patientUserId.size() > 0 &&
+             (
+               (
+                 (isDoctor() || isHospitalAdmin()) &&
+                 exists(userConsentPath) &&
+                 get(userConsentPath).data.patient_user_id == patientUserId &&
+                 get(userConsentPath).data.grantee_id == request.auth.uid &&
+                 get(userConsentPath).data.status == 'active' &&
+                 (!('expires_at' in get(userConsentPath).data) ||
+                  get(userConsentPath).data.expires_at == null ||
+                  get(userConsentPath).data.expires_at > request.time)
+               ) ||
+               (
+                 isHospitalAdmin() &&
+                 'hospital_id' in request.auth.token &&
+                 request.auth.token.hospital_id is string &&
+                 exists(/databases/$(database)/documents/consent_records/$(patientUserId + '_' + request.auth.token.hospital_id)) &&
+                 get(/databases/$(database)/documents/consent_records/$(patientUserId + '_' + request.auth.token.hospital_id)).data.patient_user_id == patientUserId &&
+                 get(/databases/$(database)/documents/consent_records/$(patientUserId + '_' + request.auth.token.hospital_id)).data.status == 'active' &&
+                 (!('expires_at' in get(/databases/$(database)/documents/consent_records/$(patientUserId + '_' + request.auth.token.hospital_id)).data) ||
+                  get(/databases/$(database)/documents/consent_records/$(patientUserId + '_' + request.auth.token.hospital_id)).data.expires_at == null ||
+                  get(/databases/$(database)/documents/consent_records/$(patientUserId + '_' + request.auth.token.hospital_id)).data.expires_at > request.time)
+               )
+             );
+    }
+
+    // ===============================================================
+    // Generic Validation & Integrity Helpers
+    // ===============================================================
+
+    function hasRequiredFields(data, fields) {
+      return data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(data, fields) {
+      return data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function validString(data, field, minLen, maxLen) {
+      return field in data &&
+             data[field] is string &&
+             data[field].size() >= minLen &&
+             data[field].size() <= maxLen;
+    }
+
+    function validOptionalString(data, field, minLen, maxLen) {
+      return !(field in data) ||
+             data[field] == null ||
+             (data[field] is string &&
+              data[field].size() >= minLen &&
+              data[field].size() <= maxLen);
+    }
+
+    function validOptionalBool(data, field) {
+      return !(field in data) || data[field] is bool;
+    }
+
+    function validOptionalTimestamp(data, field) {
+      return !(field in data) || data[field] == null || data[field] is timestamp;
+    }
+
+    function isValidEmail(email) {
+      return email is string &&
+             email.size() >= 5 &&
+             email.size() <= 255 &&
+             email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidUrl(url) {
+      return url is string &&
+             url.size() >= 8 &&
+             url.size() <= 500 &&
+             (url.matches("^https://.*") || url.matches("^http://.*"));
+    }
+
+    function isScopedMedicalStorageKey(key, patientUid) {
+      return key is string &&
+             key.size() >= 10 &&
+             key.size() <= 500 &&
+             key.matches("^medical_records/" + patientUid + "/.*");
+    }
+
+    function isValidList(listVal, maxSize) {
+      return listVal is list && listVal.size() <= maxSize;
+    }
+
+    function isValidOptionalList(data, field, maxSize) {
+      return !(field in data) || (data[field] is list && data[field].size() <= maxSize);
+    }
+
+    function isValidOptionalMap(data, field, maxKeys) {
+      return !(field in data) || (data[field] is map && data[field].keys().size() <= maxKeys);
+    }
+
+    function isValidLat(lat) {
+      return lat is number && lat >= -90 && lat <= 90;
+    }
+
+    function isValidLng(lng) {
+      return lng is number && lng >= -180 && lng <= 180;
+    }
+
+    function isValidNonNegativeNumber(data, field, maxVal) {
+      return field in data &&
+             data[field] is number &&
+             data[field] >= 0 &&
+             data[field] <= maxVal;
+    }
+
+    function isValidPositiveNumber(data, field, maxVal) {
+      return field in data &&
+             data[field] is number &&
+             data[field] > 0 &&
+             data[field] <= maxVal;
+    }
+
+    // Patient ownership consistency: prevents dual-field spoofing if both
+    // patient_user_id and user_id are present.
+    function hasConsistentPatientOwner(data) {
+      return (
+               ('patient_user_id' in data && data.patient_user_id is string &&
+                data.patient_user_id.size() > 0 && data.patient_user_id.size() <= 128) ||
+               ('user_id' in data && data.user_id is string &&
+                data.user_id.size() > 0 && data.user_id.size() <= 128)
+             ) &&
+             (!('patient_user_id' in data && 'user_id' in data) ||
+              data.patient_user_id == data.user_id);
+    }
+
+    function getPatientOwnerId(data) {
+      return ('patient_user_id' in data) ? data.patient_user_id : data.user_id;
+    }
+
+    function isPatientOwner(data) {
+      return hasConsistentPatientOwner(data) && isOwner(getPatientOwnerId(data));
+    }
+
+    function patientOwnerUnchanged() {
+      return (!('patient_user_id' in request.resource.data) ||
+              request.resource.data.patient_user_id == getPatientOwnerId(resource.data)) &&
+             (!('user_id' in request.resource.data) ||
+              request.resource.data.user_id == getPatientOwnerId(resource.data));
+    }
+
+    // Shared authorization helpers for hospital catalog collections
+    function canReadHospitalCatalog(data) {
+      return isAuthenticated();
+    }
+
+    function canCreateHospitalCatalog(data) {
+      return isAuthenticated() &&
+             isValidHospitalCatalogItem(data) &&
+             (
+               isSuperAdmin() ||
+               (
+                 'hospital_id' in data &&
+                 isVerifiedHospitalAdminFor(data.hospital_id) &&
+                 data.verification_status in ['unverified', 'pending'] &&
+                 (!('is_verified' in data) || data.is_verified == false)
+               )
+             );
+    }
+
+    function canUpdateHospitalCatalog(newData, oldData) {
+      return isAuthenticated() &&
+             isValidHospitalCatalogItem(newData) &&
+             (
+               isSuperAdmin() ||
+               (
+                 'hospital_id' in oldData &&
+                 isVerifiedHospitalAdminFor(oldData.hospital_id) &&
+                 areImmutableFieldsUnchanged([
+                   'id', 'hospital_id', 'admin_user_id',
+                   'verification_status', 'is_verified', 'created_at'
+                 ])
+               )
+             );
+    }
+
+    function canDeleteHospitalCatalog(oldData) {
+      return ('hospital_id' in oldData && isVerifiedHospitalAdminFor(oldData.hospital_id)) ||
+             isSuperAdmin();
+    }
+
+    // ===============================================================
+    // Domain Validators (Invoked on BOTH create and update)
+    // ===============================================================
+
+    function isValidUser(data, userId) {
+      let allowedRoles = [
+        'patient', 'doctor', 'hospital_admin', 'ambulance_driver',
+        'ambulance_admin', 'ambulance_provider', 'pharmacy_admin', 'lab_admin',
+        'provider', 'super_admin'
+      ];
+      let allowedVerif = ['unverified', 'pending', 'verified', 'rejected'];
+      return hasOnlyAllowedFields(data, [
+               'id', 'uid', 'full_name', 'email', 'phone', 'role', 'approved_roles',
+               'is_super_admin', 'verification_status', 'is_verified', 'is_active',
+               'preferred_language', 'theme_preference', 'avatar_url',
+               'created_at', 'updated_at'
+             ]) &&
+             hasRequiredFields(data, ['full_name', 'role', 'is_active', 'created_at', 'updated_at']) &&
+             (!('id' in data) || data.id == userId) &&
+             (!('uid' in data) || data.uid == userId) &&
+             validString(data, 'full_name', 1, 160) &&
+             (!('email' in data) || data.email == null || isValidEmail(data.email)) &&
+             validOptionalString(data, 'phone', 5, 32) &&
+             data.role in allowedRoles &&
+             (!('approved_roles' in data) ||
+              (isValidList(data.approved_roles, 10) && data.approved_roles.hasOnly(allowedRoles))) &&
+             validOptionalBool(data, 'is_super_admin') &&
+             (!('verification_status' in data) || data.verification_status in allowedVerif) &&
+             validOptionalBool(data, 'is_verified') &&
+             data.is_active is bool &&
+             validOptionalString(data, 'preferred_language', 2, 16) &&
+             validOptionalString(data, 'theme_preference', 2, 16) &&
+             (!('avatar_url' in data) || data.avatar_url == null || isValidUrl(data.avatar_url)) &&
+             data.created_at is timestamp &&
+             data.updated_at is timestamp;
+    }
+
+    function isValidPatientProfile(data) {
+      let bloodGroups = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-', 'Unknown'];
+      return hasOnlyAllowedFields(data, [
+               'id', 'user_id', 'patient_user_id', 'date_of_birth', 'gender',
+               'blood_group', 'allergies', 'medical_history', 'existing_conditions',
+               'emergency_contacts', 'address', 'city', 'state', 'pincode',
+               'latitude', 'longitude', 'emergency_qr_token', 'emergency_qr_enabled',
+               'active_emergency_request_id', 'created_at', 'updated_at'
+             ]) &&
+             hasRequiredFields(data, ['created_at', 'updated_at']) &&
+             hasConsistentPatientOwner(data) &&
+             validOptionalString(data, 'id', 1, 128) &&
+             validOptionalString(data, 'date_of_birth', 4, 32) &&
+             validOptionalString(data, 'gender', 1, 24) &&
+             (!('blood_group' in data) || data.blood_group == null || data.blood_group in bloodGroups) &&
+             isValidOptionalList(data, 'allergies', 50) &&
+             validOptionalString(data, 'medical_history', 0, 5000) &&
+             isValidOptionalList(data, 'existing_conditions', 50) &&
+             isValidOptionalList(data, 'emergency_contacts', 10) &&
+             validOptionalString(data, 'address', 0, 500) &&
+             validOptionalString(data, 'city', 0, 120) &&
+             validOptionalString(data, 'state', 0, 120) &&
+             validOptionalString(data, 'pincode', 0, 16) &&
+             (!('latitude' in data) || data.latitude == null || isValidLat(data.latitude)) &&
+             (!('longitude' in data) || data.longitude == null || isValidLng(data.longitude)) &&
+             validOptionalString(data, 'emergency_qr_token', 16, 128) &&
+             validOptionalBool(data, 'emergency_qr_enabled') &&
+             validOptionalString(data, 'active_emergency_request_id', 1, 128) &&
+             data.created_at is timestamp &&
+             data.updated_at is timestamp;
+    }
+
+    function isValidFamilyProfile(data) {
+      let bloodGroups = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-', 'Unknown'];
+      return hasOnlyAllowedFields(data, [
+               'id', 'user_id', 'patient_user_id', 'guardian_user_id', 'linked_user_id',
+               'full_name', 'relationship_type', 'date_of_birth', 'gender', 'blood_group',
+               'allergies', 'conditions', 'emergency_contact', 'consent_level',
+               'created_at', 'updated_at'
+             ]) &&
+             hasRequiredFields(data, ['full_name', 'relationship_type', 'created_at', 'updated_at']) &&
+             hasConsistentPatientOwner(data) &&
+             validOptionalString(data, 'guardian_user_id', 1, 128) &&
+             (!('guardian_user_id' in data) || data.guardian_user_id == getPatientOwnerId(data)) &&
+             validOptionalString(data, 'linked_user_id', 1, 128) &&
+             validString(data, 'full_name', 1, 160) &&
+             validString(data, 'relationship_type', 1, 40) &&
+             validOptionalString(data, 'date_of_birth', 4, 32) &&
+             validOptionalString(data, 'gender', 1, 24) &&
+             (!('blood_group' in data) || data.blood_group == null || data.blood_group in bloodGroups) &&
+             isValidOptionalList(data, 'allergies', 50) &&
+             isValidOptionalList(data, 'conditions', 50) &&
+             validOptionalString(data, 'emergency_contact', 5, 32) &&
+             validOptionalString(data, 'consent_level', 1, 32) &&
+             data.created_at is timestamp &&
+             data.updated_at is timestamp;
+    }
+
+    function isValidMedicineSchedule(data) {
+      return hasOnlyAllowedFields(data, [
+               'id', 'patient_user_id', 'user_id', 'family_member_id', 'medicine_name',
+               'dosage', 'schedule_times', 'frequency', 'start_date', 'end_date',
+               'refill_threshold', 'remaining_doses', 'source_prescription_id',
+               'taken_log', 'is_active', 'created_at', 'updated_at'
+             ]) &&
+             hasRequiredFields(data, [
+               'medicine_name', 'dosage', 'schedule_times', 'frequency',
+               'start_date', 'is_active', 'created_at', 'updated_at'
+             ]) &&
+             hasConsistentPatientOwner(data) &&
+             validOptionalString(data, 'family_member_id', 1, 128) &&
+             validString(data, 'medicine_name', 1, 200) &&
+             validString(data, 'dosage', 1, 120) &&
+             isValidList(data.schedule_times, 24) &&
+             validString(data, 'frequency', 1, 60) &&
+             validString(data, 'start_date', 4, 32) &&
+             validOptionalString(data, 'end_date', 4, 32) &&
+             (!('refill_threshold' in data) || (data.refill_threshold is int && data.refill_threshold >= 0 && data.refill_threshold <= 1000)) &&
+             (!('remaining_doses' in data) || (data.remaining_doses is int && data.remaining_doses >= 0 && data.remaining_doses <= 10000)) &&
+             validOptionalString(data, 'source_prescription_id', 1, 128) &&
+             isValidOptionalList(data, 'taken_log', 200) &&
+             data.is_active is bool &&
+             data.created_at is timestamp &&
+             data.updated_at is timestamp;
+    }
+
+    function isValidMedicalRecord(data) {
+      return hasOnlyAllowedFields(data, [
+               'id', 'patient_user_id', 'user_id', 'family_member_id', 'category',
+               'record_type', 'title', 'summary', 'record_date', 'provider_name',
+               'file_name', 'mime_type', 'file_size_bytes', 'storage_key',
+               'checksum_sha256', 'is_encrypted', 'tags', 'created_at', 'updated_at'
+             ]) &&
+             hasRequiredFields(data, ['patient_user_id', 'title', 'created_at', 'updated_at']) &&
+             hasConsistentPatientOwner(data) &&
+             validOptionalString(data, 'family_member_id', 1, 128) &&
+             validOptionalString(data, 'category', 1, 60) &&
+             validOptionalString(data, 'record_type', 1, 60) &&
+             validString(data, 'title', 1, 255) &&
+             validOptionalString(data, 'summary', 0, 5000) &&
+             validOptionalString(data, 'record_date', 4, 32) &&
+             validOptionalString(data, 'provider_name', 0, 200) &&
+             validOptionalString(data, 'file_name', 1, 255) &&
+             validOptionalString(data, 'mime_type', 3, 100) &&
+             (!('file_size_bytes' in data) || (data.file_size_bytes is int && data.file_size_bytes >= 0 && data.file_size_bytes <= 20000000)) &&
+             (!('storage_key' in data) || data.storage_key == null || isScopedMedicalStorageKey(data.storage_key, getPatientOwnerId(data))) &&
+             validOptionalString(data, 'checksum_sha256', 32, 128) &&
+             validOptionalBool(data, 'is_encrypted') &&
+             isValidOptionalList(data, 'tags', 30) &&
+             data.created_at is timestamp &&
+             data.updated_at is timestamp;
+    }
+
+    function isValidReportAnalysis(data) {
+      return hasOnlyAllowedFields(data, [
+               'id', 'document_id', 'patient_user_id', 'user_id', 'report_type',
+               'extracted_metrics', 'plain_summary', 'terminology_explained',
+               'follow_up_questions', 'disclaimer_acknowledged', 'model_mode',
+               'created_at', 'updated_at'
+             ]) &&
+             hasRequiredFields(data, [
+               'patient_user_id', 'report_type', 'plain_summary',
+               'disclaimer_acknowledged', 'created_at', 'updated_at'
+             ]) &&
+             hasConsistentPatientOwner(data) &&
+             validOptionalString(data, 'document_id', 1, 128) &&
+             validString(data, 'report_type', 1, 60) &&
+             isValidOptionalMap(data, 'extracted_metrics', 100) &&
+             validString(data, 'plain_summary', 1, 10000) &&
+             isValidOptionalList(data, 'terminology_explained', 50) &&
+             isValidOptionalList(data, 'follow_up_questions', 20) &&
+             data.disclaimer_acknowledged is bool &&
+             validOptionalString(data, 'model_mode', 1, 32) &&
+             data.created_at is timestamp &&
+             data.updated_at is timestamp;
+    }
+
+    function isValidAbhaConnection(data) {
+      let allowedVerif = ['unverified', 'pending', 'verified', 'rejected'];
+      return hasOnlyAllowedFields(data, [
+               'id', 'user_id', 'patient_user_id', 'abha_address', 'abha_number_masked',
+               'verification_method', 'verification_status', 'linked_at',
+               'metadata', 'created_at', 'updated_at'
+             ]) &&
+             hasRequiredFields(data, [
+               'abha_address', 'abha_number_masked', 'verification_method',
+               'verification_status', 'created_at', 'updated_at'
+             ]) &&
+             hasConsistentPatientOwner(data) &&
+             validString(data, 'abha_address', 3, 160) &&
+             validString(data, 'abha_number_masked', 4, 32) &&
+             validString(data, 'verification_method', 1, 40) &&
+             data.verification_status in allowedVerif &&
+             validOptionalTimestamp(data, 'linked_at') &&
+             isValidOptionalMap(data, 'metadata', 30) &&
+             data.created_at is timestamp &&
+             data.updated_at is timestamp;
+    }
+
+    function isValidConsentRecord(data) {
+      let allowedGranteeTypes = ['doctor', 'hospital', 'lab', 'pharmacy'];
+      let allowedScopes = [
+        'medical_records', 'report_analyses', 'prescriptions',
+        'patient_profiles', 'insurance_documents', 'abha_connections', 'all'
+      ];
+      let allowedStatuses = ['active', 'revoked', 'expired'];
+      return hasOnlyAllowedFields(data, [
+               'id', 'patient_user_id', 'grantee_type', 'grantee_id', 'grantee_name',
+               'purpose', 'scope', 'status', 'granted_at', 'expires_at',
+               'revoked_at', 'created_at', 'updated_at'
+             ]) &&
+             hasRequiredFields(data, [
+               'patient_user_id', 'grantee_type', 'grantee_id', 'grantee_name',
+               'purpose', 'scope', 'status', 'granted_at', 'created_at', 'updated_at'
+             ]) &&
+             validString(data, 'patient_user_id', 1, 128) &&
+             data.grantee_type in allowedGranteeTypes &&
+             validString(data, 'grantee_id', 1, 128) &&
+             validString(data, 'grantee_name', 1, 200) &&
+             validString(data, 'purpose', 1, 255) &&
+             isValidList(data.scope, 10) &&
+             data.scope.size() >= 1 &&
+             data.scope.hasOnly(allowedScopes) &&
+             data.status in allowedStatuses &&
+             data.granted_at is timestamp &&
+             validOptionalTimestamp(data, 'expires_at') &&
+             validOptionalTimestamp(data, 'revoked_at') &&
+             data.created_at is timestamp &&
+             data.updated_at is timestamp;
+    }
+
+    function isValidBenefitWallet(data) {
+      return hasOnlyAllowedFields(data, [
+               'id', 'user_id', 'patient_user_id', 'balance', 'points',
+               'total_saved_inr', 'currency', 'created_at', 'updated_at'
+             ]) &&
+             hasRequiredFields(data, ['balance', 'points', 'currency', 'created_at', 'updated_at']) &&
+             hasConsistentPatientOwner(data) &&
+             isValidNonNegativeNumber(data, 'balance', 10000000) &&
+             data.points is int && data.points >= 0 && data.points <= 10000000 &&
+             (!('total_saved_inr' in data) || isValidNonNegativeNumber(data, 'total_saved_inr', 10000000)) &&
+             validString(data, 'currency', 3, 8) &&
+             data.created_at is timestamp &&
+             data.updated_at is timestamp;
+    }
+
+    function isValidInsuranceDocument(data) {
+      return hasOnlyAllowedFields(data, [
+               'id', 'patient_user_id', 'user_id', 'insurer_name', 'policy_number_masked',
+               'plan_name', 'sum_insured', 'coverage_details', 'exclusions',
+               'required_claim_docs', 'document_id', 'storage_key', 'valid_until',
+               'created_at', 'updated_at'
+             ]) &&
+             hasRequiredFields(data, [
+               'insurer_name', 'policy_number_masked', 'plan_name',
+               'sum_insured', 'created_at', 'updated_at'
+             ]) &&
+             hasConsistentPatientOwner(data) &&
+             validString(data, 'insurer_name', 1, 200) &&
+             validString(data, 'policy_number_masked', 2, 64) &&
+             validString(data, 'plan_name', 1, 200) &&
+             isValidNonNegativeNumber(data, 'sum_insured', 1000000000) &&
+             isValidOptionalMap(data, 'coverage_details', 50) &&
+             isValidOptionalList(data, 'exclusions', 50) &&
+             isValidOptionalList(data, 'required_claim_docs', 30) &&
+             validOptionalString(data, 'document_id', 1, 128) &&
+             (!('storage_key' in data) || data.storage_key == null || isScopedMedicalStorageKey(data.storage_key, getPatientOwnerId(data))) &&
+             validOptionalString(data, 'valid_until', 4, 32) &&
+             data.created_at is timestamp &&
+             data.updated_at is timestamp;
+    }
+
+    function isValidEmergencyQrToken(data, tokenId) {
+      let bloodGroups = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-', 'Unknown'];
+      return hasOnlyAllowedFields(data, [
+               'id', 'user_id', 'patient_user_id', 'token', 'is_active',
+               'blood_group', 'allergies', 'emergency_contacts',
+               'critical_conditions', 'expires_at', 'created_at', 'updated_at'
+             ]) &&
+             hasRequiredFields(data, ['token', 'is_active', 'created_at', 'updated_at']) &&
+             hasConsistentPatientOwner(data) &&
+             validString(data, 'token', 24, 128) &&
+             data.token == tokenId &&
+             data.is_active is bool &&
+             (!('blood_group' in data) || data.blood_group == null || data.blood_group in bloodGroups) &&
+             isValidOptionalList(data, 'allergies', 30) &&
+             isValidOptionalList(data, 'emergency_contacts', 5) &&
+             isValidOptionalList(data, 'critical_conditions', 30) &&
+             validOptionalTimestamp(data, 'expires_at') &&
+             data.created_at is timestamp &&
+             data.updated_at is timestamp;
+    }
+
+    function isValidDoctorProfile(data) {
+      let allowedVerif = ['unverified', 'pending', 'verified', 'rejected'];
+      return hasOnlyAllowedFields(data, [
+               'id', 'user_id', 'hospital_id', 'department_id', 'full_name',
+               'registration_number', 'specialization', 'qualifications',
+               'experience_years', 'consultation_fee', 'telemedicine_enabled',
+               'languages', 'bio', 'rating', 'verification_status', 'is_verified',
+               'verified_by', 'verified_at', 'created_at', 'updated_at'
+             ]) &&
+             hasRequiredFields(data, [
+               'user_id', 'hospital_id', 'full_name', 'registration_number',
+               'specialization', 'qualifications', 'experience_years',
+               'consultation_fee', 'telemedicine_enabled', 'verification_status',
+               'created_at', 'updated_at'
+             ]) &&
+             validString(data, 'user_id', 1, 128) &&
+             validString(data, 'hospital_id', 1, 128) &&
+             validOptionalString(data, 'department_id', 1, 128) &&
+             validString(data, 'full_name', 1, 160) &&
+             validString(data, 'registration_number', 2, 80) &&
+             validString(data, 'specialization', 2, 120) &&
+             validString(data, 'qualifications', 2, 255) &&
+             data.experience_years is int && data.experience_years >= 0 && data.experience_years <= 80 &&
+             isValidNonNegativeNumber(data, 'consultation_fee', 1000000) &&
+             data.telemedicine_enabled is bool &&
+             isValidOptionalList(data, 'languages', 20) &&
+             validOptionalString(data, 'bio', 0, 2000) &&
+             (!('rating' in data) || (data.rating is number && data.rating >= 0 && data.rating <= 5)) &&
+             data.verification_status in allowedVerif &&
+             validOptionalBool(data, 'is_verified') &&
+             validOptionalString(data, 'verified_by', 1, 128) &&
+             validOptionalTimestamp(data, 'verified_at') &&
+             data.created_at is timestamp &&
+             data.updated_at is timestamp;
+    }
+
+    function isValidDoctorVerification(data) {
+      let allowedVerif = ['pending', 'verified', 'rejected'];
+      return hasOnlyAllowedFields(data, [
+               'id', 'user_id', 'doctor_id', 'registration_number', 'council_name',
+               'document_keys', 'verification_status', 'is_verified',
+               'reviewer_notes', 'reviewed_by', 'reviewed_at', 'created_at', 'updated_at'
+             ]) &&
+             hasRequiredFields(data, [
+               'user_id', 'doctor_id', 'registration_number', 'document_keys',
+               'verification_status', 'created_at', 'updated_at'
+             ]) &&
+             validString(data, 'user_id', 1, 128) &&
+             validString(data, 'doctor_id', 1, 128) &&
+             validString(data, 'registration_number', 2, 80) &&
+             validOptionalString(data, 'council_name', 2, 160) &&
+             isValidList(data.document_keys, 10) &&
+             data.verification_status in allowedVerif &&
+             validOptionalBool(data, 'is_verified') &&
+             validOptionalString(data, 'reviewer_notes', 0, 1000) &&
+             validOptionalString(data, 'reviewed_by', 1, 128) &&
+             validOptionalTimestamp(data, 'reviewed_at') &&
+             data.created_at is timestamp &&
+             data.updated_at is timestamp;
+    }
+
+    function isValidHospital(data) {
+      let allowedVerif = ['unverified', 'pending', 'verified', 'rejected'];
+      return hasOnlyAllowedFields(data, [
+               'id', 'admin_user_id', 'name', 'registration_number', 'hospital_type',
+               'description', 'address', 'city', 'state', 'pincode',
+               'latitude', 'longitude', 'phone', 'email',
+               'emergency_available', 'icu_available', 'ambulance_available',
+               'rating', 'review_count', 'facilities', 'specialties', 'disease_tags',
+               'verification_status', 'is_verified', 'data_source',
+               'verified_by', 'verified_at', 'created_at', 'updated_at'
+             ]) &&
+             hasRequiredFields(data, [
+               'admin_user_id', 'name', 'registration_number', 'hospital_type',
+               'address', 'city', 'state', 'pincode', 'latitude', 'longitude',
+               'phone', 'verification_status', 'created_at', 'updated_at'
+             ]) &&
+             validString(data, 'admin_user_id', 1, 128) &&
+             validString(data, 'name', 2, 200) &&
+             validString(data, 'registration_number', 2, 80) &&
+             validString(data, 'hospital_type', 2, 40) &&
+             validOptionalString(data, 'description', 0, 3000) &&
+             validString(data, 'address', 3, 500) &&
+             validString(data, 'city', 1, 120) &&
+             validString(data, 'state', 1, 120) &&
+             validString(data, 'pincode', 3, 16) &&
+             isValidLat(data.latitude) &&
+             isValidLng(data.longitude) &&
+             validString(data, 'phone', 5, 32) &&
+             (!('email' in data) || data.email == null || isValidEmail(data.email)) &&
+             validOptionalBool(data, 'emergency_available') &&
+             validOptionalBool(data, 'icu_available') &&
+             validOptionalBool(data, 'ambulance_available') &&
+             (!('rating' in data) || (data.rating is number && data.rating >= 0 && data.rating <= 5)) &&
+             (!('review_count' in data) || (data.review_count is int && data.review_count >= 0)) &&
+             isValidOptionalList(data, 'facilities', 50) &&
+             isValidOptionalList(data, 'specialties', 50) &&
+             isValidOptionalList(data, 'disease_tags', 50) &&
+             data.verification_status in allowedVerif &&
+             validOptionalBool(data, 'is_verified') &&
+             validOptionalString(data, 'data_source', 1, 32) &&
+             validOptionalString(data, 'verified_by', 1, 128) &&
+             validOptionalTimestamp(data, 'verified_at') &&
+             data.created_at is timestamp &&
+             data.updated_at is timestamp;
+    }
+
+    function isValidHospitalVerification(data) {
+      let allowedVerif = ['pending', 'verified', 'rejected'];
+      return hasOnlyAllowedFields(data, [
+               'id', 'admin_user_id', 'hospital_id', 'registration_number',
+               'license_number', 'document_keys', 'verification_status', 'is_verified',
+               'reviewer_notes', 'reviewed_by', 'reviewed_at', 'created_at', 'updated_at'
+             ]) &&
+             hasRequiredFields(data, [
+               'admin_user_id', 'hospital_id', 'registration_number',
+               'document_keys', 'verification_status', 'created_at', 'updated_at'
+             ]) &&
+             validString(data, 'admin_user_id', 1, 128) &&
+             validString(data, 'hospital_id', 1, 128) &&
+             validString(data, 'registration_number', 2, 80) &&
+             validOptionalString(data, 'license_number', 2, 80) &&
+             isValidList(data.document_keys, 15) &&
+             data.verification_status in allowedVerif &&
+             validOptionalBool(data, 'is_verified') &&
+             validOptionalString(data, 'reviewer_notes', 0, 1000) &&
+             validOptionalString(data, 'reviewed_by', 1, 128) &&
+             validOptionalTimestamp(data, 'reviewed_at') &&
+             data.created_at is timestamp &&
+             data.updated_at is timestamp;
+    }
+
+    function isValidHospitalStaff(data) {
+      let allowedVerif = ['unverified', 'pending', 'verified', 'rejected'];
+      return hasOnlyAllowedFields(data, [
+               'id', 'hospital_id', 'admin_user_id', 'user_id', 'full_name',
+               'role_title', 'department_id', 'verification_status', 'is_verified',
+               'is_active', 'created_at', 'updated_at'
+             ]) &&
+             hasRequiredFields(data, [
+               'hospital_id', 'full_name', 'role_title',
+               'verification_status', 'is_active', 'created_at', 'updated_at'
+             ]) &&
+             validString(data, 'hospital_id', 1, 128) &&
+             validOptionalString(data, 'admin_user_id', 1, 128) &&
+             validOptionalString(data, 'user_id', 1, 128) &&
+             validString(data, 'full_name', 1, 160) &&
+             validString(data, 'role_title', 1, 100) &&
+             validOptionalString(data, 'department_id', 1, 128) &&
+             data.verification_status in allowedVerif &&
+             validOptionalBool(data, 'is_verified') &&
+             data.is_active is bool &&
+             data.created_at is timestamp &&
+             data.updated_at is timestamp;
+    }
+
+    function isValidHospitalCatalogItem(data) {
+      let allowedVerif = ['unverified', 'pending', 'verified', 'rejected'];
+      return hasOnlyAllowedFields(data, [
+               'id', 'hospital_id', 'admin_user_id', 'name', 'title', 'category',
+               'description', 'head_doctor_name', 'floor_info', 'min_cost', 'max_cost',
+               'consultation_cost', 'diagnostic_cost', 'estimated_extras',
+               'insurance_covered', 'disease_tags', 'source_name', 'source_url',
+               'verification_status', 'is_verified', 'created_at', 'updated_at'
+             ]) &&
+             hasRequiredFields(data, ['verification_status', 'created_at', 'updated_at']) &&
+             validOptionalString(data, 'hospital_id', 1, 128) &&
+             validOptionalString(data, 'admin_user_id', 1, 128) &&
+             validOptionalString(data, 'name', 1, 200) &&
+             validOptionalString(data, 'title', 1, 200) &&
+             validOptionalString(data, 'category', 1, 100) &&
+             validOptionalString(data, 'description', 0, 3000) &&
+             validOptionalString(data, 'head_doctor_name', 0, 160) &&
+             validOptionalString(data, 'floor_info', 0, 80) &&
+             (!('min_cost' in data) || isValidNonNegativeNumber(data, 'min_cost', 10000000)) &&
+             (!('max_cost' in data) || isValidNonNegativeNumber(data, 'max_cost', 10000000)) &&
+             (!('consultation_cost' in data) || isValidNonNegativeNumber(data, 'consultation_cost', 1000000)) &&
+             (!('diagnostic_cost' in data) || isValidNonNegativeNumber(data, 'diagnostic_cost', 1000000)) &&
+             (!('estimated_extras' in data) || isValidNonNegativeNumber(data, 'estimated_extras', 1000000)) &&
+             validOptionalBool(data, 'insurance_covered') &&
+             isValidOptionalList(data, 'disease_tags', 50) &&
+             validOptionalString(data, 'source_name', 1, 160) &&
+             (!('source_url' in data) || data.source_url == null || isValidUrl(data.source_url)) &&
+             data.verification_status in allowedVerif &&
+             validOptionalBool(data, 'is_verified') &&
+             data.created_at is timestamp &&
+             data.updated_at is timestamp;
+    }
+
+    function isValidDoctorSchedule(data) {
+      return hasOnlyAllowedFields(data, [
+               'id', 'doctor_id', 'hospital_id', 'day_of_week', 'start_time',
+               'end_time', 'slot_duration_mins', 'is_telemedicine', 'is_active',
+               'created_at', 'updated_at'
+             ]) &&
+             hasRequiredFields(data, [
+               'doctor_id', 'day_of_week', 'start_time', 'end_time',
+               'slot_duration_mins', 'is_telemedicine', 'is_active',
+               'created_at', 'updated_at'
+             ]) &&
+             validString(data, 'doctor_id', 1, 128) &&
+             validOptionalString(data, 'hospital_id', 1, 128) &&
+             data.day_of_week is int && data.day_of_week >= 0 && data.day_of_week <= 6 &&
+             validString(data, 'start_time', 4, 16) &&
+             validString(data, 'end_time', 4, 16) &&
+             data.slot_duration_mins is int && data.slot_duration_mins >= 5 && data.slot_duration_mins <= 240 &&
+             data.is_telemedicine is bool &&
+             data.is_active is bool &&
+             data.created_at is timestamp &&
+             data.updated_at is timestamp;
+    }
+
+    function isValidAppointmentSlot(data) {
+      return hasOnlyAllowedFields(data, [
+               'id', 'doctor_id', 'hospital_id', 'schedule_id', 'slot_date',
+               'slot_start', 'slot_end', 'is_telemedicine', 'is_available',
+               'booked_by_user_id', 'appointment_id', 'created_at', 'updated_at'
+             ]) &&
+             hasRequiredFields(data, [
+               'doctor_id', 'slot_date', 'slot_start', 'slot_end',
+               'is_available', 'created_at', 'updated_at'
+             ]) &&
+             validString(data, 'doctor_id', 1, 128) &&
+             validOptionalString(data, 'hospital_id', 1, 128) &&
+             validOptionalString(data, 'schedule_id', 1, 128) &&
+             validString(data, 'slot_date', 4, 32) &&
+             validString(data, 'slot_start', 4, 16) &&
+             validString(data, 'slot_end', 4, 16) &&
+             validOptionalBool(data, 'is_telemedicine') &&
+             data.is_available is bool &&
+             validOptionalString(data, 'booked_by_user_id', 1, 128) &&
+             validOptionalString(data, 'appointment_id', 1, 128) &&
+             data.created_at is timestamp &&
+             data.updated_at is timestamp;
+    }
+
+    function isValidAppointment(data) {
+      let allowedVisitTypes = ['in_person', 'telemedicine', 'video', 'emergency'];
+      let allowedStatuses = [
+        'pending', 'pending_payment', 'confirmed', 'in_progress',
+        'completed', 'cancelled', 'no_show'
+      ];
+      let allowedPayStatuses = ['unpaid', 'pending', 'paid', 'refunded', 'failed'];
+      return hasOnlyAllowedFields(data, [
+               'id', 'patient_user_id', 'family_member_id', 'doctor_id', 'doctor_user_id', 'hospital_id',
+               'appointment_date', 'slot_start', 'slot_end', 'visit_type', 'status',
+               'payment_status', 'payment_id', 'fee_amount', 'reason', 'notes',
+               'cancellation_reason', 'created_at', 'updated_at'
+             ]) &&
+             hasRequiredFields(data, [
+               'patient_user_id', 'doctor_id', 'hospital_id', 'appointment_date',
+               'slot_start', 'slot_end', 'visit_type', 'status',
+               'created_at', 'updated_at'
+             ]) &&
+             validString(data, 'patient_user_id', 1, 128) &&
+             validOptionalString(data, 'family_member_id', 1, 128) &&
+             validString(data, 'doctor_id', 1, 128) &&
+             validOptionalString(data, 'doctor_user_id', 1, 128) &&
+             validString(data, 'hospital_id', 1, 128) &&
+             validString(data, 'appointment_date', 4, 32) &&
+             validString(data, 'slot_start', 4, 16) &&
+             validString(data, 'slot_end', 4, 16) &&
+             data.visit_type in allowedVisitTypes &&
+             data.status in allowedStatuses &&
+             (!('payment_status' in data) || data.payment_status in allowedPayStatuses) &&
+             validOptionalString(data, 'payment_id', 1, 128) &&
+             (!('fee_amount' in data) || isValidNonNegativeNumber(data, 'fee_amount', 1000000)) &&
+             validOptionalString(data, 'reason', 0, 500) &&
+             validOptionalString(data, 'notes', 0, 3000) &&
+             validOptionalString(data, 'cancellation_reason', 0, 500) &&
+             data.created_at is timestamp &&
+             data.updated_at is timestamp;
+    }
+
+    function isValidConsultation(data) {
+      let allowedModes = ['video', 'audio', 'chat', 'in_person'];
+      let allowedStatuses = ['scheduled', 'in_progress', 'completed', 'cancelled'];
+      return hasOnlyAllowedFields(data, [
+               'id', 'appointment_id', 'patient_user_id', 'doctor_id', 'doctor_user_id', 'hospital_id',
+               'mode', 'room_token', 'meeting_url', 'status', 'clinical_notes',
+               'started_at', 'ended_at', 'created_at', 'updated_at'
+             ]) &&
+             hasRequiredFields(data, [
+               'appointment_id', 'patient_user_id', 'doctor_id', 'mode',
+               'status', 'created_at', 'updated_at'
+             ]) &&
+             validString(data, 'appointment_id', 1, 128) &&
+             validString(data, 'patient_user_id', 1, 128) &&
+             validString(data, 'doctor_id', 1, 128) &&
+             validOptionalString(data, 'doctor_user_id', 1, 128) &&
+             validOptionalString(data, 'hospital_id', 1, 128) &&
+             data.mode in allowedModes &&
+             validOptionalString(data, 'room_token', 1, 128) &&
+             (!('meeting_url' in data) || data.meeting_url == null || isValidUrl(data.meeting_url)) &&
+             data.status in allowedStatuses &&
+             validOptionalString(data, 'clinical_notes', 0, 10000) &&
+             validOptionalTimestamp(data, 'started_at') &&
+             validOptionalTimestamp(data, 'ended_at') &&
+             data.created_at is timestamp &&
+             data.updated_at is timestamp;
+    }
+
+    function isValidPrescription(data) {
+      return hasOnlyAllowedFields(data, [
+               'id', 'consultation_id', 'doctor_id', 'doctor_user_id', 'hospital_id', 'patient_user_id',
+               'diagnosis_summary', 'medications', 'advice', 'follow_up_date',
+               'issued_at', 'created_at', 'updated_at'
+             ]) &&
+             hasRequiredFields(data, [
+               'doctor_id', 'patient_user_id', 'diagnosis_summary',
+               'medications', 'issued_at', 'created_at', 'updated_at'
+             ]) &&
+             validOptionalString(data, 'consultation_id', 1, 128) &&
+             validString(data, 'doctor_id', 1, 128) &&
+             validOptionalString(data, 'doctor_user_id', 1, 128) &&
+             validOptionalString(data, 'hospital_id', 1, 128) &&
+             validString(data, 'patient_user_id', 1, 128) &&
+             validString(data, 'diagnosis_summary', 1, 500) &&
+             isValidList(data.medications, 50) &&
+             validOptionalString(data, 'advice', 0, 5000) &&
+             validOptionalString(data, 'follow_up_date', 4, 32) &&
+             data.issued_at is timestamp &&
+             data.created_at is timestamp &&
+             data.updated_at is timestamp;
+    }
+
+    function isValidPayment(data) {
+      let allowedPayStatuses = ['pending', 'initiated', 'paid', 'failed', 'refunded'];
+      let allowedStatuses = ['created', 'pending', 'confirmed', 'failed', 'refunded'];
+      return hasOnlyAllowedFields(data, [
+               'id', 'patient_user_id', 'doctor_id', 'hospital_id',
+               'appointment_id', 'lab_booking_id', 'amount', 'currency',
+               'gateway', 'gateway_order_id', 'gateway_payment_id',
+               'payment_status', 'status', 'paid_at', 'created_at', 'updated_at'
+             ]) &&
+             hasRequiredFields(data, [
+               'patient_user_id', 'amount', 'currency',
+               'payment_status', 'status', 'created_at', 'updated_at'
+             ]) &&
+             validString(data, 'patient_user_id', 1, 128) &&
+             validOptionalString(data, 'doctor_id', 1, 128) &&
+             validOptionalString(data, 'hospital_id', 1, 128) &&
+             validOptionalString(data, 'appointment_id', 1, 128) &&
+             validOptionalString(data, 'lab_booking_id', 1, 128) &&
+             isValidPositiveNumber(data, 'amount', 10000000) &&
+             validString(data, 'currency', 3, 8) &&
+             validOptionalString(data, 'gateway', 1, 32) &&
+             validOptionalString(data, 'gateway_order_id', 1, 128) &&
+             validOptionalString(data, 'gateway_payment_id', 1, 128) &&
+             data.payment_status in allowedPayStatuses &&
+             data.status in allowedStatuses &&
+             validOptionalTimestamp(data, 'paid_at') &&
+             data.created_at is timestamp &&
+             data.updated_at is timestamp;
+    }
+
+    function isValidAmbulance(data) {
+      let allowedTypes = ['basic', 'als', 'icu', 'neonatal', 'air'];
+      return hasOnlyAllowedFields(data, [
+               'id', 'provider_user_id', 'driver_user_id', 'admin_user_id',
+               'hospital_id', 'vehicle_number', 'ambulance_type', 'equipment',
+               'is_available', 'current_lat', 'current_lng', 'last_location_at',
+               'created_at', 'updated_at'
+             ]) &&
+             hasRequiredFields(data, [
+               'provider_user_id', 'vehicle_number', 'ambulance_type',
+               'is_available', 'current_lat', 'current_lng', 'created_at', 'updated_at'
+             ]) &&
+             validString(data, 'provider_user_id', 1, 128) &&
+             validOptionalString(data, 'driver_user_id', 1, 128) &&
+             validOptionalString(data, 'admin_user_id', 1, 128) &&
+             validOptionalString(data, 'hospital_id', 1, 128) &&
+             validString(data, 'vehicle_number', 3, 32) &&
+             data.ambulance_type in allowedTypes &&
+             isValidOptionalList(data, 'equipment', 40) &&
+             data.is_available is bool &&
+             isValidLat(data.current_lat) &&
+             isValidLng(data.current_lng) &&
+             validOptionalTimestamp(data, 'last_location_at') &&
+             data.created_at is timestamp &&
+             data.updated_at is timestamp;
+    }
+
+    function isValidEmergencyRequest(data) {
+      let allowedSeverities = ['low', 'moderate', 'high', 'critical'];
+      let allowedStatuses = [
+        'pending', 'searching', 'dispatched', 'en_route',
+        'arrived', 'transporting', 'completed', 'cancelled'
+      ];
+      return hasOnlyAllowedFields(data, [
+               'id', 'patient_user_id', 'ambulance_id', 'driver_user_id',
+               'assigned_driver_id', 'assigned_hospital_id', 'assigned_doctor_id',
+               'emergency_type', 'severity', 'patient_lat', 'patient_lng', 'patient_address',
+               'status', 'eta_minutes', 'medical_profile_shared',
+               'contacts_notified', 'notes', 'resolved_at', 'created_at', 'updated_at'
+             ]) &&
+             hasRequiredFields(data, [
+               'patient_user_id', 'emergency_type', 'severity',
+               'patient_lat', 'patient_lng', 'status', 'created_at', 'updated_at'
+             ]) &&
+             validString(data, 'patient_user_id', 1, 128) &&
+             validOptionalString(data, 'ambulance_id', 1, 128) &&
+             validOptionalString(data, 'driver_user_id', 1, 128) &&
+             validOptionalString(data, 'assigned_driver_id', 1, 128) &&
+             validOptionalString(data, 'assigned_hospital_id', 1, 128) &&
+             validOptionalString(data, 'assigned_doctor_id', 1, 128) &&
+             validString(data, 'emergency_type', 1, 80) &&
+             data.severity in allowedSeverities &&
+             isValidLat(data.patient_lat) &&
+             isValidLng(data.patient_lng) &&
+             validOptionalString(data, 'patient_address', 0, 500) &&
+             data.status in allowedStatuses &&
+             (!('eta_minutes' in data) || data.eta_minutes == null || (data.eta_minutes is int && data.eta_minutes >= 0 && data.eta_minutes <= 600)) &&
+             validOptionalBool(data, 'medical_profile_shared') &&
+             validOptionalBool(data, 'contacts_notified') &&
+             validOptionalString(data, 'notes', 0, 2000) &&
+             validOptionalTimestamp(data, 'resolved_at') &&
+             data.created_at is timestamp &&
+             data.updated_at is timestamp;
+    }
+
+    function isValidTrip(data) {
+      let allowedStatuses = ['assigned', 'en_route', 'picked_up', 'arrived_hospital', 'completed', 'cancelled'];
+      return hasOnlyAllowedFields(data, [
+               'id', 'emergency_request_id', 'ambulance_id', 'patient_user_id',
+               'driver_user_id', 'hospital_id', 'status', 'current_lat', 'current_lng',
+               'eta_minutes', 'started_at', 'ended_at', 'created_at', 'updated_at'
+             ]) &&
+             hasRequiredFields(data, [
+               'emergency_request_id', 'ambulance_id', 'patient_user_id',
+               'driver_user_id', 'status', 'created_at', 'updated_at'
+             ]) &&
+             validString(data, 'emergency_request_id', 1, 128) &&
+             validString(data, 'ambulance_id', 1, 128) &&
+             validString(data, 'patient_user_id', 1, 128) &&
+             validString(data, 'driver_user_id', 1, 128) &&
+             validOptionalString(data, 'hospital_id', 1, 128) &&
+             data.status in allowedStatuses &&
+             (!('current_lat' in data) || data.current_lat == null || isValidLat(data.current_lat)) &&
+             (!('current_lng' in data) || data.current_lng == null || isValidLng(data.current_lng)) &&
+             (!('eta_minutes' in data) || data.eta_minutes == null || (data.eta_minutes is int && data.eta_minutes >= 0 && data.eta_minutes <= 600)) &&
+             validOptionalTimestamp(data, 'started_at') &&
+             validOptionalTimestamp(data, 'ended_at') &&
+             data.created_at is timestamp &&
+             data.updated_at is timestamp;
+    }
+
+    function isValidTrackingHistory(data) {
+      return hasOnlyAllowedFields(data, [
+               'id', 'trip_id', 'ambulance_id', 'patient_user_id', 'driver_user_id',
+               'lat', 'lng', 'speed_kmh', 'heading', 'recorded_at', 'created_at'
+             ]) &&
+             hasRequiredFields(data, [
+               'trip_id', 'ambulance_id', 'patient_user_id', 'driver_user_id',
+               'lat', 'lng', 'recorded_at', 'created_at'
+             ]) &&
+             validString(data, 'trip_id', 1, 128) &&
+             validString(data, 'ambulance_id', 1, 128) &&
+             validString(data, 'patient_user_id', 1, 128) &&
+             validString(data, 'driver_user_id', 1, 128) &&
+             isValidLat(data.lat) &&
+             isValidLng(data.lng) &&
+             (!('speed_kmh' in data) || (data.speed_kmh is number && data.speed_kmh >= 0 && data.speed_kmh <= 300)) &&
+             (!('heading' in data) || (data.heading is number && data.heading >= 0 && data.heading <= 360)) &&
+             data.recorded_at is timestamp &&
+             data.created_at is timestamp;
+    }
+
+    function isValidBenefit(data) {
+      let allowedApproval = ['pending', 'approved', 'rejected'];
+      let allowedDiscountTypes = ['percentage', 'flat', 'free', 'cashback'];
+      return hasOnlyAllowedFields(data, [
+               'id', 'provider_user_id', 'provider_type', 'provider_id', 'provider_name',
+               'city', 'title', 'description', 'category', 'discount_type', 'discount_value',
+               'estimated_saving_inr', 'requires_abha_verification', 'valid_from', 'valid_until',
+               'approval_status', 'is_active', 'approved_by', 'approved_at',
+               'created_at', 'updated_at'
+             ]) &&
+             hasRequiredFields(data, [
+               'provider_user_id', 'provider_type', 'provider_name', 'title',
+               'description', 'category', 'approval_status', 'is_active',
+               'created_at', 'updated_at'
+             ]) &&
+             validString(data, 'provider_user_id', 1, 128) &&
+             validString(data, 'provider_type', 1, 32) &&
+             validOptionalString(data, 'provider_id', 1, 128) &&
+             validString(data, 'provider_name', 1, 200) &&
+             validOptionalString(data, 'city', 1, 120) &&
+             validString(data, 'title', 1, 255) &&
+             validString(data, 'description', 1, 3000) &&
+             validString(data, 'category', 1, 60) &&
+             (!('discount_type' in data) || data.discount_type in allowedDiscountTypes) &&
+             (!('discount_value' in data) || isValidNonNegativeNumber(data, 'discount_value', 1000000)) &&
+             (!('estimated_saving_inr' in data) || isValidNonNegativeNumber(data, 'estimated_saving_inr', 1000000)) &&
+             validOptionalBool(data, 'requires_abha_verification') &&
+             validOptionalString(data, 'valid_from', 4, 32) &&
+             validOptionalString(data, 'valid_until', 4, 32) &&
+             data.approval_status in allowedApproval &&
+             data.is_active is bool &&
+             validOptionalString(data, 'approved_by', 1, 128) &&
+             validOptionalTimestamp(data, 'approved_at') &&
+             data.created_at is timestamp &&
+             data.updated_at is timestamp;
+    }
+
+    function isValidBenefitClaim(data) {
+      let allowedStatuses = ['pending', 'approved', 'rejected', 'redeemed', 'cancelled', 'expired'];
+      return hasOnlyAllowedFields(data, [
+               'id', 'benefit_id', 'patient_user_id', 'provider_user_id',
+               'verification_method', 'redemption_code', 'status', 'approval_status',
+               'estimated_savings', 'claimed_at', 'redeemed_at',
+               'created_at', 'updated_at'
+             ]) &&
+             hasRequiredFields(data, [
+               'benefit_id', 'patient_user_id', 'provider_user_id',
+               'status', 'created_at', 'updated_at'
+             ]) &&
+             validString(data, 'benefit_id', 1, 128) &&
+             validString(data, 'patient_user_id', 1, 128) &&
+             validString(data, 'provider_user_id', 1, 128) &&
+             validOptionalString(data, 'verification_method', 1, 40) &&
+             validOptionalString(data, 'redemption_code', 4, 64) &&
+             data.status in allowedStatuses &&
+             (!('approval_status' in data) || data.approval_status in ['pending', 'approved', 'rejected']) &&
+             (!('estimated_savings' in data) || isValidNonNegativeNumber(data, 'estimated_savings', 1000000)) &&
+             validOptionalTimestamp(data, 'claimed_at') &&
+             validOptionalTimestamp(data, 'redeemed_at') &&
+             data.created_at is timestamp &&
+             data.updated_at is timestamp;
+    }
+
+    function isValidLaboratory(data) {
+      let allowedVerif = ['unverified', 'pending', 'verified', 'rejected'];
+      return hasOnlyAllowedFields(data, [
+               'id', 'owner_user_id', 'name', 'address', 'city', 'latitude', 'longitude',
+               'phone', 'home_collection_available', 'accreditation', 'rating',
+               'verification_status', 'is_verified', 'created_at', 'updated_at'
+             ]) &&
+             hasRequiredFields(data, [
+               'owner_user_id', 'name', 'address', 'city', 'latitude', 'longitude',
+               'phone', 'verification_status', 'created_at', 'updated_at'
+             ]) &&
+             validString(data, 'owner_user_id', 1, 128) &&
+             validString(data, 'name', 2, 200) &&
+             validString(data, 'address', 3, 500) &&
+             validString(data, 'city', 1, 120) &&
+             isValidLat(data.latitude) &&
+             isValidLng(data.longitude) &&
+             validString(data, 'phone', 5, 32) &&
+             validOptionalBool(data, 'home_collection_available') &&
+             validOptionalString(data, 'accreditation', 0, 80) &&
+             (!('rating' in data) || (data.rating is number && data.rating >= 0 && data.rating <= 5)) &&
+             data.verification_status in allowedVerif &&
+             validOptionalBool(data, 'is_verified') &&
+             data.created_at is timestamp &&
+             data.updated_at is timestamp;
+    }
+
+    function isValidDiagnosticTest(data) {
+      return hasOnlyAllowedFields(data, [
+               'id', 'centre_id', 'owner_user_id', 'test_name', 'category',
+               'sample_type', 'price', 'turnaround_hours', 'fasting_required',
+               'is_active', 'created_at', 'updated_at'
+             ]) &&
+             hasRequiredFields(data, [
+               'centre_id', 'test_name', 'category', 'sample_type',
+               'price', 'turnaround_hours', 'fasting_required', 'created_at', 'updated_at'
+             ]) &&
+             validString(data, 'centre_id', 1, 128) &&
+             validOptionalString(data, 'owner_user_id', 1, 128) &&
+             validString(data, 'test_name', 1, 200) &&
+             validString(data, 'category', 1, 100) &&
+             validString(data, 'sample_type', 1, 60) &&
+             isValidNonNegativeNumber(data, 'price', 1000000) &&
+             data.turnaround_hours is int && data.turnaround_hours >= 1 && data.turnaround_hours <= 720 &&
+             data.fasting_required is bool &&
+             validOptionalBool(data, 'is_active') &&
+             data.created_at is timestamp &&
+             data.updated_at is timestamp;
+    }
+
+    function isValidLabBooking(data) {
+      let allowedStatuses = ['pending', 'confirmed', 'sample_collected', 'processing', 'completed', 'cancelled'];
+      let allowedPayStatuses = ['unpaid', 'pending', 'paid', 'refunded', 'failed'];
+      return hasOnlyAllowedFields(data, [
+               'id', 'patient_user_id', 'centre_id', 'lab_owner_id', 'test_id',
+               'booking_date', 'home_collection', 'collection_address', 'status',
+               'payment_status', 'report_document_id', 'created_at', 'updated_at'
+             ]) &&
+             hasRequiredFields(data, [
+               'patient_user_id', 'centre_id', 'test_id', 'booking_date',
+               'home_collection', 'status', 'created_at', 'updated_at'
+             ]) &&
+             validString(data, 'patient_user_id', 1, 128) &&
+             validString(data, 'centre_id', 1, 128) &&
+             validOptionalString(data, 'lab_owner_id', 1, 128) &&
+             validString(data, 'test_id', 1, 128) &&
+             validString(data, 'booking_date', 4, 32) &&
+             data.home_collection is bool &&
+             validOptionalString(data, 'collection_address', 0, 500) &&
+             data.status in allowedStatuses &&
+             (!('payment_status' in data) || data.payment_status in allowedPayStatuses) &&
+             validOptionalString(data, 'report_document_id', 1, 128) &&
+             data.created_at is timestamp &&
+             data.updated_at is timestamp;
+    }
+
+    function isValidPharmacy(data) {
+      let allowedVerif = ['unverified', 'pending', 'verified', 'rejected'];
+      return hasOnlyAllowedFields(data, [
+               'id', 'owner_user_id', 'name', 'license_number', 'address', 'city',
+               'latitude', 'longitude', 'phone', 'delivery_available', 'is_24x7',
+               'verification_status', 'is_verified', 'created_at', 'updated_at'
+             ]) &&
+             hasRequiredFields(data, [
+               'owner_user_id', 'name', 'license_number', 'address', 'city',
+               'latitude', 'longitude', 'phone', 'verification_status',
+               'created_at', 'updated_at'
+             ]) &&
+             validString(data, 'owner_user_id', 1, 128) &&
+             validString(data, 'name', 2, 200) &&
+             validString(data, 'license_number', 2, 80) &&
+             validString(data, 'address', 3, 500) &&
+             validString(data, 'city', 1, 120) &&
+             isValidLat(data.latitude) &&
+             isValidLng(data.longitude) &&
+             validString(data, 'phone', 5, 32) &&
+             validOptionalBool(data, 'delivery_available') &&
+             validOptionalBool(data, 'is_24x7') &&
+             data.verification_status in allowedVerif &&
+             validOptionalBool(data, 'is_verified') &&
+             data.created_at is timestamp &&
+             data.updated_at is timestamp;
+    }
+
+    function isValidBloodDonor(data) {
+      let bloodGroups = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
+      return hasOnlyAllowedFields(data, [
+               'id', 'user_id', 'display_name', 'blood_group', 'city', 'address',
+               'latitude', 'longitude', 'is_available', 'last_donated_date',
+               'contact_consent', 'phone', 'phone_masked', 'created_at', 'updated_at'
+             ]) &&
+             hasRequiredFields(data, [
+               'user_id', 'blood_group', 'city', 'is_available',
+               'contact_consent', 'created_at', 'updated_at'
+             ]) &&
+             validString(data, 'user_id', 1, 128) &&
+             validOptionalString(data, 'display_name', 1, 120) &&
+             data.blood_group in bloodGroups &&
+             validString(data, 'city', 1, 120) &&
+             validOptionalString(data, 'address', 0, 300) &&
+             (!('latitude' in data) || data.latitude == null || isValidLat(data.latitude)) &&
+             (!('longitude' in data) || data.longitude == null || isValidLng(data.longitude)) &&
+             data.is_available is bool &&
+             validOptionalString(data, 'last_donated_date', 4, 32) &&
+             data.contact_consent is bool &&
+             validOptionalString(data, 'phone', 5, 32) &&
+             validOptionalString(data, 'phone_masked', 4, 32) &&
+             data.created_at is timestamp &&
+             data.updated_at is timestamp;
+    }
+
+    function isValidBloodRequest(data) {
+      let bloodGroups = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
+      let allowedUrgencies = ['normal', 'urgent', 'critical'];
+      let allowedStatuses = ['open', 'urgent', 'active', 'fulfilled', 'cancelled'];
+      // Strictly excludes phone, email, or street address to prevent PII leaks
+      return hasOnlyAllowedFields(data, [
+               'id', 'requester_user_id', 'hospital_id', 'blood_group',
+               'units_needed', 'urgency', 'city', 'latitude', 'longitude',
+               'status', 'created_at', 'updated_at'
+             ]) &&
+             hasRequiredFields(data, [
+               'requester_user_id', 'blood_group', 'units_needed',
+               'urgency', 'city', 'status', 'created_at', 'updated_at'
+             ]) &&
+             validString(data, 'requester_user_id', 1, 128) &&
+             validOptionalString(data, 'hospital_id', 1, 128) &&
+             data.blood_group in bloodGroups &&
+             data.units_needed is int && data.units_needed >= 1 && data.units_needed <= 20 &&
+             data.urgency in allowedUrgencies &&
+             validString(data, 'city', 1, 120) &&
+             (!('latitude' in data) || data.latitude == null || isValidLat(data.latitude)) &&
+             (!('longitude' in data) || data.longitude == null || isValidLng(data.longitude)) &&
+             data.status in allowedStatuses &&
+             data.created_at is timestamp &&
+             data.updated_at is timestamp;
+    }
+
+    function isValidNotification(data) {
+      return hasOnlyAllowedFields(data, [
+               'id', 'user_id', 'category', 'title', 'body', 'payload',
+               'is_read', 'read_at', 'created_at'
+             ]) &&
+             hasRequiredFields(data, ['user_id', 'category', 'title', 'body', 'is_read', 'created_at']) &&
+             validString(data, 'user_id', 1, 128) &&
+             validString(data, 'category', 1, 32) &&
+             validString(data, 'title', 1, 200) &&
+             validString(data, 'body', 1, 2000) &&
+             isValidOptionalMap(data, 'payload', 25) &&
+             data.is_read is bool &&
+             validOptionalTimestamp(data, 'read_at') &&
+             data.created_at is timestamp;
+    }
+
+    // ===============================================================
+    // 1. User Accounts & Identity
+    // ===============================================================
+
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isSuperAdmin();
+
+      // Users can only create their own account as an unverified 'patient' with no privileged flags
+      allow create: if isAuthenticated() &&
+                       isValidUser(request.resource.data, userId) &&
+                       (
+                         isSuperAdmin() ||
+                         (
+                           isOwner(userId) &&
+                           request.resource.data.role == 'patient' &&
+                           (!('is_super_admin' in request.resource.data) || request.resource.data.is_super_admin == false) &&
+                           (!('verification_status' in request.resource.data) || request.resource.data.verification_status == 'unverified') &&
+                           (!('is_verified' in request.resource.data) || request.resource.data.is_verified == false) &&
+                           (!('approved_roles' in request.resource.data) || request.resource.data.approved_roles.size() == 0)
+                         )
+                       );
+
+      // Users can update safe profile/theme fields only; privileged fields are strictly locked
+      allow update: if isAuthenticated() &&
+                       isValidUser(request.resource.data, userId) &&
+                       (
+                         isSuperAdmin() ||
+                         (
+                           isOwner(userId) &&
+                           areImmutableFieldsUnchanged([
+                             'id', 'uid', 'email', 'role', 'approved_roles',
+                             'is_super_admin', 'verification_status',
+                             'is_verified', 'is_active', 'created_at'
+                           ]) &&
+                           request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                             'full_name', 'preferred_language', 'theme_preference', 'phone', 'updated_at'
+                           ])
+                         )
+                       );
+
+      allow delete: if isSuperAdmin();
+    }
+
+    // ===============================================================
+    // 2. Patient Private Health Vault & Consent-Gated Collections
+    // ===============================================================
+
+    match /patient_profiles/{profileId} {
+      allow read: if isOwner(profileId) ||
+                     isPatientOwner(resource.data) ||
+                     (hasConsistentPatientOwner(resource.data) &&
+                      (hasActiveConsent(getPatientOwnerId(resource.data)) ||
+                       hasEmergencyAccess(getPatientOwnerId(resource.data)))) ||
+                     isSuperAdmin();
+      allow create: if isAuthenticated() &&
+                       isValidPatientProfile(request.resource.data) &&
+                       ((isOwner(profileId) && isPatientOwner(request.resource.data)) || isSuperAdmin());
+      allow update: if isAuthenticated() &&
+                       isValidPatientProfile(request.resource.data) &&
+                       (
+                         isSuperAdmin() ||
+                         ((isOwner(profileId) || isPatientOwner(resource.data)) &&
+                          patientOwnerUnchanged() &&
+                          areImmutableFieldsUnchanged(['id', 'user_id', 'patient_user_id', 'created_at']))
+                       );
+      allow delete: if isOwner(profileId) || isPatientOwner(resource.data) || isSuperAdmin();
+    }
+
+    match /family_profiles/{familyId} {
+      allow read: if isPatientOwner(resource.data) ||
+                     (hasConsistentPatientOwner(resource.data) && hasActiveConsent(getPatientOwnerId(resource.data))) ||
+                     isSuperAdmin();
+      allow create: if isAuthenticated() &&
+                       isValidFamilyProfile(request.resource.data) &&
+                       (isPatientOwner(request.resource.data) || isSuperAdmin());
+      allow update: if isAuthenticated() &&
+                       isValidFamilyProfile(request.resource.data) &&
+                       (
+                         isSuperAdmin() ||
+                         (isPatientOwner(resource.data) &&
+                          patientOwnerUnchanged() &&
+                          areImmutableFieldsUnchanged(['id', 'user_id', 'patient_user_id', 'guardian_user_id', 'created_at']))
+                       );
+      allow delete: if isPatientOwner(resource.data) || isSuperAdmin();
+    }
+
+    match /medicine_schedules/{scheduleId} {
+      allow read: if isPatientOwner(resource.data) ||
+                     (hasConsistentPatientOwner(resource.data) && hasActiveConsent(getPatientOwnerId(resource.data))) ||
+                     isSuperAdmin();
+      allow create: if isAuthenticated() &&
+                       isValidMedicineSchedule(request.resource.data) &&
+                       (isPatientOwner(request.resource.data) || isSuperAdmin());
+      allow update: if isAuthenticated() &&
+                       isValidMedicineSchedule(request.resource.data) &&
+                       (
+                         isSuperAdmin() ||
+                         (isPatientOwner(resource.data) &&
+                          patientOwnerUnchanged() &&
+                          areImmutableFieldsUnchanged(['id', 'user_id', 'patient_user_id', 'created_at']))
+                       );
+      allow delete: if isPatientOwner(resource.data) || isSuperAdmin();
+    }
+
+    match /medical_records/{recordId} {
+      allow read: if isOwner(resource.data.patient_user_id) ||
+                     hasActiveConsent(resource.data.patient_user_id) ||
+                     isSuperAdmin();
+      allow create: if isAuthenticated() &&
+                       isValidMedicalRecord(request.resource.data) &&
+                       (isOwner(request.resource.data.patient_user_id) || isSuperAdmin());
+      allow update: if isAuthenticated() &&
+                       isValidMedicalRecord(request.resource.data) &&
+                       (
+                         isSuperAdmin() ||
+                         (isOwner(resource.data.patient_user_id) &&
+                          patientOwnerUnchanged() &&
+                          areImmutableFieldsUnchanged(['id', 'patient_user_id', 'user_id', 'created_at']))
+                       );
+      allow delete: if isOwner(resource.data.patient_user_id) || isSuperAdmin();
+    }
+
+    match /report_analyses/{analysisId} {
+      allow read: if isOwner(resource.data.patient_user_id) ||
+                     hasActiveConsent(resource.data.patient_user_id) ||
+                     isSuperAdmin();
+      allow create: if isAuthenticated() &&
+                       isValidReportAnalysis(request.resource.data) &&
+                       (isOwner(request.resource.data.patient_user_id) || isSuperAdmin());
+      allow update: if isAuthenticated() &&
+                       isValidReportAnalysis(request.resource.data) &&
+                       (
+                         isSuperAdmin() ||
+                         (isOwner(resource.data.patient_user_id) &&
+                          patientOwnerUnchanged() &&
+                          areImmutableFieldsUnchanged(['id', 'patient_user_id', 'user_id', 'created_at']))
+                       );
+      allow delete: if isOwner(resource.data.patient_user_id) || isSuperAdmin();
+    }
+
+    match /abha_connections/{abhaId} {
+      allow read: if isPatientOwner(resource.data) ||
+                     (hasConsistentPatientOwner(resource.data) && hasActiveConsent(getPatientOwnerId(resource.data))) ||
+                     isSuperAdmin();
+      allow create: if isAuthenticated() &&
+                       isValidAbhaConnection(request.resource.data) &&
+                       (
+                         isSuperAdmin() ||
+                         (isPatientOwner(request.resource.data) &&
+                          request.resource.data.verification_status == 'pending')
+                       );
+      allow update: if isAuthenticated() &&
+                       isValidAbhaConnection(request.resource.data) &&
+                       (
+                         isSuperAdmin() ||
+                         (isPatientOwner(resource.data) &&
+                          patientOwnerUnchanged() &&
+                          areImmutableFieldsUnchanged([
+                            'id', 'user_id', 'patient_user_id',
+                            'verification_status', 'linked_at', 'created_at'
+                          ]))
+                       );
+      allow delete: if isPatientOwner(resource.data) || isSuperAdmin();
+    }
+
+    match /consent_records/{consentId} {
+      allow read: if isOwner(resource.data.patient_user_id) ||
+                     isOwner(resource.data.grantee_id) ||
+                     isHospitalAdminFor(resource.data.grantee_id) ||
+                     isSuperAdmin();
+      allow create: if isAuthenticated() &&
+                       isValidConsentRecord(request.resource.data) &&
+                       (
+                         isSuperAdmin() ||
+                         (isOwner(request.resource.data.patient_user_id) &&
+                          request.resource.data.status == 'active' &&
+                          consentId == request.resource.data.patient_user_id + '_' + request.resource.data.grantee_id)
+                       );
+      allow update: if isAuthenticated() &&
+                       isValidConsentRecord(request.resource.data) &&
+                       (
+                         isSuperAdmin() ||
+                         (isOwner(resource.data.patient_user_id) &&
+                          areImmutableFieldsUnchanged([
+                            'id', 'patient_user_id', 'grantee_type',
+                            'grantee_id', 'granted_at', 'created_at'
+                          ]))
+                       );
+      allow delete: if isSuperAdmin();
+    }
+
+    match /benefit_wallet/{walletId} {
+      allow read: if isOwner(walletId) || isPatientOwner(resource.data) || isSuperAdmin();
+      // Strictly backend-managed; clients cannot forge or modify wallet balances/status
+      allow write: if false;
+    }
+
+    match /insurance_documents/{docId} {
+      allow read: if isPatientOwner(resource.data) ||
+                     (hasConsistentPatientOwner(resource.data) && hasActiveConsent(getPatientOwnerId(resource.data))) ||
+                     isSuperAdmin();
+      allow create: if isAuthenticated() &&
+                       isValidInsuranceDocument(request.resource.data) &&
+                       (isPatientOwner(request.resource.data) || isSuperAdmin());
+      allow update: if isAuthenticated() &&
+                       isValidInsuranceDocument(request.resource.data) &&
+                       (
+                         isSuperAdmin() ||
+                         (isPatientOwner(resource.data) &&
+                          patientOwnerUnchanged() &&
+                          areImmutableFieldsUnchanged(['id', 'user_id', 'patient_user_id', 'created_at']))
+                       );
+      allow delete: if isPatientOwner(resource.data) || isSuperAdmin();
+    }
+
+    // ===============================================================
+    // 3. Emergency QR Tokens (Never Publicly Listable)
+    // ===============================================================
+
+    match /emergency_qr_tokens/{tokenId} {
+      allow list: if isPatientOwner(resource.data) || isSuperAdmin();
+      allow get: if (
+                      resource != null &&
+                      resource.data.is_active == true &&
+                      resource.data.token == tokenId &&
+                      (!('expires_at' in resource.data) ||
+                       resource.data.expires_at == null ||
+                       resource.data.expires_at > request.time)
+                    ) ||
+                    isPatientOwner(resource.data) ||
+                    isSuperAdmin();
+      allow create: if isAuthenticated() &&
+                       isValidEmergencyQrToken(request.resource.data, tokenId) &&
+                       (isPatientOwner(request.resource.data) || isSuperAdmin());
+      allow update: if isAuthenticated() &&
+                       isValidEmergencyQrToken(request.resource.data, tokenId) &&
+                       (
+                         isSuperAdmin() ||
+                         (isPatientOwner(resource.data) &&
+                          patientOwnerUnchanged() &&
+                          areImmutableFieldsUnchanged(['id', 'user_id', 'patient_user_id', 'token', 'created_at']))
+                       );
+      allow delete: if isPatientOwner(resource.data) || isSuperAdmin();
+    }
+
+    // ===============================================================
+    // 4. Verified Provider Directory & Verification Submissions
+    // ===============================================================
+
+    match /doctor_profiles/{doctorId} {
+      allow read: if resource.data.verification_status == 'verified' ||
+                     isOwner(resource.data.user_id) ||
+                     isHospitalAdminFor(resource.data.hospital_id) ||
+                     isSuperAdmin();
+      allow create: if isAuthenticated() &&
+                       isValidDoctorProfile(request.resource.data) &&
+                       (
+                         isSuperAdmin() ||
+                         (
+                           (isOwner(request.resource.data.user_id) || isHospitalAdminFor(request.resource.data.hospital_id)) &&
+                           request.resource.data.verification_status in ['unverified', 'pending'] &&
+                           (!('is_verified' in request.resource.data) || request.resource.data.is_verified == false)
+                         )
+                       );
+      allow update: if isAuthenticated() &&
+                       isValidDoctorProfile(request.resource.data) &&
+                       (
+                         isSuperAdmin() ||
+                         (
+                           (isOwner(resource.data.user_id) || isHospitalAdminFor(resource.data.hospital_id)) &&
+                           areImmutableFieldsUnchanged([
+                             'id', 'user_id', 'verification_status', 'is_verified',
+                             'verified_by', 'verified_at', 'rating', 'created_at'
+                           ])
+                         )
+                       );
+      allow delete: if isOwner(resource.data.user_id) || isSuperAdmin();
+    }
+
+    match /doctor_verifications/{verificationId} {
+      // Sensitive credential docs: owner + super_admin only (never public)
+      allow read: if isOwner(resource.data.user_id) || isSuperAdmin();
+      allow create: if isAuthenticated() &&
+                       isValidDoctorVerification(request.resource.data) &&
+                       (
+                         isSuperAdmin() ||
+                         (
+                           isOwner(request.resource.data.user_id) &&
+                           request.resource.data.verification_status == 'pending' &&
+                           (!('is_verified' in request.resource.data) || request.resource.data.is_verified == false)
+                         )
+                       );
+      allow update: if isAuthenticated() &&
+                       isValidDoctorVerification(request.resource.data) &&
+                       (
+                         isSuperAdmin() ||
+                         (
+                           isOwner(resource.data.user_id) &&
+                           resource.data.verification_status in ['pending', 'rejected'] &&
+                           areImmutableFieldsUnchanged([
+                             'id', 'user_id', 'doctor_id', 'verification_status',
+                             'is_verified', 'reviewer_notes', 'reviewed_by',
+                             'reviewed_at', 'created_at'
+                           ])
+                         )
+                       );
+      allow delete: if isSuperAdmin();
+    }
+
+    match /hospitals/{hospitalId} {
+      allow read: if resource.data.verification_status == 'verified' || isAuthenticated();
+      allow create: if isAuthenticated() &&
+                       isValidHospital(request.resource.data) &&
+                       (
+                         isSuperAdmin() ||
+                         (
+                           isOwner(request.resource.data.admin_user_id) &&
+                           request.resource.data.verification_status in ['unverified', 'pending'] &&
+                           (!('is_verified' in request.resource.data) || request.resource.data.is_verified == false)
+                         )
+                       );
+      allow update: if isAuthenticated() &&
+                       isValidHospital(request.resource.data) &&
+                       (
+                         isSuperAdmin() ||
+                         (
+                           isOwner(resource.data.admin_user_id) &&
+                           areImmutableFieldsUnchanged([
+                             'id', 'admin_user_id', 'verification_status', 'is_verified',
+                             'verified_by', 'verified_at', 'rating', 'review_count', 'created_at'
+                           ])
+                         )
+                       );
+      allow delete: if isOwner(resource.data.admin_user_id) || isSuperAdmin();
+    }
+
+    match /hospital_verification/{verificationId} {
+      // Sensitive hospital license/KYC docs: hospital admin owner + super_admin only
+      allow read: if isOwner(resource.data.admin_user_id) ||
+                     isHospitalAdminFor(resource.data.hospital_id) ||
+                     isSuperAdmin();
+      allow create: if isAuthenticated() &&
+                       isValidHospitalVerification(request.resource.data) &&
+                       (
+                         isSuperAdmin() ||
+                         (
+                           (isOwner(request.resource.data.admin_user_id) || isHospitalAdminFor(request.resource.data.hospital_id)) &&
+                           request.resource.data.verification_status == 'pending' &&
+                           (!('is_verified' in request.resource.data) || request.resource.data.is_verified == false)
+                         )
+                       );
+      allow update: if isAuthenticated() &&
+                       isValidHospitalVerification(request.resource.data) &&
+                       (
+                         isSuperAdmin() ||
+                         (
+                           (isOwner(resource.data.admin_user_id) || isHospitalAdminFor(resource.data.hospital_id)) &&
+                           resource.data.verification_status in ['pending', 'rejected'] &&
+                           areImmutableFieldsUnchanged([
+                             'id', 'admin_user_id', 'hospital_id', 'verification_status',
+                             'is_verified', 'reviewer_notes', 'reviewed_by',
+                             'reviewed_at', 'created_at'
+                           ])
+                         )
+                       );
+      allow delete: if isSuperAdmin();
+    }
+
+    match /hospital_staff/{staffId} {
+      allow read: if ('user_id' in resource.data && isOwner(resource.data.user_id)) ||
+                     ('admin_user_id' in resource.data && isOwner(resource.data.admin_user_id)) ||
+                     isHospitalAdminFor(resource.data.hospital_id) ||
+                     isSuperAdmin();
+      allow create: if isAuthenticated() &&
+                       isValidHospitalStaff(request.resource.data) &&
+                       (
+                         isSuperAdmin() ||
+                         (
+                           isVerifiedHospitalAdminFor(request.resource.data.hospital_id) &&
+                           request.resource.data.verification_status in ['unverified', 'pending'] &&
+                           (!('is_verified' in request.resource.data) || request.resource.data.is_verified == false)
+                         )
+                       );
+      allow update: if isAuthenticated() &&
+                       isValidHospitalStaff(request.resource.data) &&
+                       (
+                         isSuperAdmin() ||
+                         (
+                           isVerifiedHospitalAdminFor(resource.data.hospital_id) &&
+                           areImmutableFieldsUnchanged([
+                             'id', 'hospital_id', 'admin_user_id', 'user_id',
+                             'verification_status', 'is_verified', 'created_at'
+                           ])
+                         ) ||
+                         (
+                           'user_id' in resource.data &&
+                           isOwner(resource.data.user_id) &&
+                           areImmutableFieldsUnchanged([
+                             'id', 'hospital_id', 'admin_user_id', 'user_id',
+                             'role_title', 'department_id', 'verification_status',
+                             'is_verified', 'is_active', 'created_at'
+                           ])
+                         )
+                       );
+      allow delete: if isVerifiedHospitalAdminFor(resource.data.hospital_id) || isSuperAdmin();
+    }
+
+    match /departments/{deptId} {
+      allow read: if canReadHospitalCatalog(resource.data);
+      allow create: if canCreateHospitalCatalog(request.resource.data);
+      allow update: if canUpdateHospitalCatalog(request.resource.data, resource.data);
+      allow delete: if canDeleteHospitalCatalog(resource.data);
+    }
+
+    match /specialties/{specId} {
+      allow read: if canReadHospitalCatalog(resource.data);
+      allow create: if canCreateHospitalCatalog(request.resource.data);
+      allow update: if canUpdateHospitalCatalog(request.resource.data, resource.data);
+      allow delete: if canDeleteHospitalCatalog(resource.data);
+    }
+
+    match /treatments/{treatId} {
+      allow read: if canReadHospitalCatalog(resource.data);
+      allow create: if canCreateHospitalCatalog(request.resource.data);
+      allow update: if canUpdateHospitalCatalog(request.resource.data, resource.data);
+      allow delete: if canDeleteHospitalCatalog(resource.data);
+    }
+
+    match /facilities/{facId} {
+      allow read: if canReadHospitalCatalog(resource.data);
+      allow create: if canCreateHospitalCatalog(request.resource.data);
+      allow update: if canUpdateHospitalCatalog(request.resource.data, resource.data);
+      allow delete: if canDeleteHospitalCatalog(resource.data);
+    }
+
+    match /hospital_sources/{sourceId} {
+      allow read: if canReadHospitalCatalog(resource.data);
+      allow create: if canCreateHospitalCatalog(request.resource.data);
+      allow update: if canUpdateHospitalCatalog(request.resource.data, resource.data);
+      allow delete: if isSuperAdmin();
+    }
+
+    // ===============================================================
+    // 5. Schedules, Appointments, Consultations, Prescriptions, Payments
+    // ===============================================================
+
+    match /doctor_schedules/{scheduleId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() &&
+                       isValidDoctorSchedule(request.resource.data) &&
+                       (
+                         (isVerifiedDoctor() && isDoctorOwner(request.resource.data.doctor_id)) ||
+                         ('hospital_id' in request.resource.data && isVerifiedHospitalAdminFor(request.resource.data.hospital_id)) ||
+                         isSuperAdmin()
+                       );
+      allow update: if isAuthenticated() &&
+                       isValidDoctorSchedule(request.resource.data) &&
+                       (
+                         isSuperAdmin() ||
+                         (
+                           ((isVerifiedDoctor() && isDoctorOwner(resource.data.doctor_id)) ||
+                            ('hospital_id' in resource.data && isVerifiedHospitalAdminFor(resource.data.hospital_id))) &&
+                           areImmutableFieldsUnchanged(['id', 'doctor_id', 'hospital_id', 'created_at'])
+                         )
+                       );
+      allow delete: if (isVerifiedDoctor() && isDoctorOwner(resource.data.doctor_id)) ||
+                       ('hospital_id' in resource.data && isVerifiedHospitalAdminFor(resource.data.hospital_id)) ||
+                       isSuperAdmin();
+    }
+
+    match /appointment_slots/{slotId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() &&
+                       isValidAppointmentSlot(request.resource.data) &&
+                       (
+                         (isVerifiedDoctor() && isDoctorOwner(request.resource.data.doctor_id)) ||
+                         ('hospital_id' in request.resource.data && isVerifiedHospitalAdminFor(request.resource.data.hospital_id)) ||
+                         isSuperAdmin()
+                       );
+      allow update: if isAuthenticated() &&
+                       isValidAppointmentSlot(request.resource.data) &&
+                       (
+                         isSuperAdmin() ||
+                         (
+                           ((isVerifiedDoctor() && isDoctorOwner(resource.data.doctor_id)) ||
+                            ('hospital_id' in resource.data && isVerifiedHospitalAdminFor(resource.data.hospital_id))) &&
+                           areImmutableFieldsUnchanged([
+                             'id', 'doctor_id', 'hospital_id', 'booked_by_user_id',
+                             'appointment_id', 'created_at'
+                           ])
+                         )
+                       );
+      allow delete: if (isVerifiedDoctor() && isDoctorOwner(resource.data.doctor_id)) ||
+                       ('hospital_id' in resource.data && isVerifiedHospitalAdminFor(resource.data.hospital_id)) ||
+                       isSuperAdmin();
+    }
+
+    match /appointments/{appointmentId} {
+      allow read: if isOwner(resource.data.patient_user_id) ||
+                     ('doctor_user_id' in resource.data && isOwner(resource.data.doctor_user_id)) ||
+                     isDoctorOwner(resource.data.doctor_id) ||
+                     isHospitalAdminFor(resource.data.hospital_id) ||
+                     isSuperAdmin();
+
+      // Client cannot forge status == 'confirmed' or payment_status == 'paid' on create
+      allow create: if isAuthenticated() &&
+                       isValidAppointment(request.resource.data) &&
+                       (
+                         isSuperAdmin() ||
+                         (
+                           isOwner(request.resource.data.patient_user_id) &&
+                           request.resource.data.status in ['pending', 'pending_payment'] &&
+                           (!('payment_status' in request.resource.data) ||
+                            request.resource.data.payment_status in ['unpaid', 'pending'])
+                         )
+                       );
+
+      // Clients cannot forge payment_status == 'paid' or transition to 'confirmed' directly;
+      // backend Admin SDK transitions pending -> confirmed after verifying payment.
+      allow update: if isAuthenticated() &&
+                       isValidAppointment(request.resource.data) &&
+                       (
+                         isSuperAdmin() ||
+                         (
+                           isOwner(resource.data.patient_user_id) &&
+                           resource.data.status in ['pending', 'pending_payment', 'confirmed'] &&
+                           request.resource.data.status == 'cancelled' &&
+                           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'cancellation_reason', 'updated_at'])
+                         ) ||
+                         (
+                           (('doctor_user_id' in resource.data && isOwner(resource.data.doctor_user_id)) ||
+                            isDoctorOwner(resource.data.doctor_id) ||
+                            isHospitalAdminFor(resource.data.hospital_id)) &&
+                           areImmutableFieldsUnchanged([
+                             'id', 'patient_user_id', 'family_member_id', 'doctor_id', 'doctor_user_id',
+                             'hospital_id', 'payment_status', 'payment_id', 'fee_amount', 'created_at'
+                           ]) &&
+                           (
+                             request.resource.data.status == resource.data.status ||
+                             (resource.data.status == 'confirmed' && request.resource.data.status in ['in_progress', 'completed', 'cancelled', 'no_show']) ||
+                             (resource.data.status == 'in_progress' && request.resource.data.status in ['completed', 'cancelled'])
+                           )
+                         )
+                       );
+
+      allow delete: if isSuperAdmin();
+    }
+
+    match /consultations/{consultationId} {
+      allow read: if isOwner(resource.data.patient_user_id) ||
+                     ('doctor_user_id' in resource.data && isOwner(resource.data.doctor_user_id)) ||
+                     isDoctorOwner(resource.data.doctor_id) ||
+                     ('hospital_id' in resource.data && isHospitalAdminFor(resource.data.hospital_id)) ||
+                     isSuperAdmin();
+      allow create: if isAuthenticated() &&
+                       isValidConsultation(request.resource.data) &&
+                       (
+                         isSuperAdmin() ||
+                         (isVerifiedDoctor() &&
+                          (('doctor_user_id' in request.resource.data && isOwner(request.resource.data.doctor_user_id)) ||
+                           isDoctorOwner(request.resource.data.doctor_id)) &&
+                          request.resource.data.status in ['scheduled', 'in_progress'])
+                       );
+      allow update: if isAuthenticated() &&
+                       isValidConsultation(request.resource.data) &&
+                       (
+                         isSuperAdmin() ||
+                         (
+                           isVerifiedDoctor() &&
+                           (('doctor_user_id' in resource.data && isOwner(resource.data.doctor_user_id)) ||
+                            isDoctorOwner(resource.data.doctor_id)) &&
+                           areImmutableFieldsUnchanged([
+                             'id', 'appointment_id', 'patient_user_id', 'doctor_id', 'doctor_user_id',
+                             'hospital_id', 'room_token', 'created_at'
+                           ]) &&
+                           (
+                             request.resource.data.status == resource.data.status ||
+                             (resource.data.status == 'scheduled' && request.resource.data.status in ['in_progress', 'cancelled']) ||
+                             (resource.data.status == 'in_progress' && request.resource.data.status in ['completed', 'cancelled'])
+                           )
+                         )
+                       );
+      allow delete: if isSuperAdmin();
+    }
+
+    match /prescriptions/{prescriptionId} {
+      allow read: if isOwner(resource.data.patient_user_id) ||
+                     ('doctor_user_id' in resource.data && isOwner(resource.data.doctor_user_id)) ||
+                     isDoctorOwner(resource.data.doctor_id) ||
+                     ('hospital_id' in resource.data && isHospitalAdminFor(resource.data.hospital_id)) ||
+                     hasActiveConsent(resource.data.patient_user_id) ||
+                     isSuperAdmin();
+      // Prescriptions writable only by verified doctor (or backend Admin SDK)
+      allow create: if isVerifiedDoctor() &&
+                       isValidPrescription(request.resource.data) &&
+                       (('doctor_user_id' in request.resource.data && isOwner(request.resource.data.doctor_user_id)) ||
+                        isDoctorOwner(request.resource.data.doctor_id));
+      allow update: if isVerifiedDoctor() &&
+                       isValidPrescription(request.resource.data) &&
+                       (('doctor_user_id' in resource.data && isOwner(resource.data.doctor_user_id)) ||
+                        isDoctorOwner(resource.data.doctor_id)) &&
+                       areImmutableFieldsUnchanged([
+                         'id', 'consultation_id', 'doctor_id', 'doctor_user_id', 'hospital_id',
+                         'patient_user_id', 'issued_at', 'created_at'
+                       ]);
+      allow delete: if false;
+    }
+
+    match /payments/{paymentId} {
+      // Strictly read-only for owning patient and super_admin; all writes via backend Admin SDK
+      allow read: if isOwner(resource.data.patient_user_id) || isSuperAdmin();
+      allow write: if false;
+    }
+
+    // ===============================================================
+    // 6. Ambulances, Emergency Requests, Trips & Tracking
+    // ===============================================================
+
+    match /ambulances/{ambulanceId} {
+      allow read: if isOwner(resource.data.provider_user_id) ||
+                     ('driver_user_id' in resource.data && isOwner(resource.data.driver_user_id)) ||
+                     ('admin_user_id' in resource.data && isOwner(resource.data.admin_user_id)) ||
+                     ('hospital_id' in resource.data && isHospitalAdminFor(resource.data.hospital_id)) ||
+                     isAmbulanceAdmin() ||
+                     isSuperAdmin();
+      allow create: if isAuthenticated() &&
+                       isValidAmbulance(request.resource.data) &&
+                       (
+                         isOwner(request.resource.data.provider_user_id) ||
+                         isAmbulanceAdmin() ||
+                         isSuperAdmin()
+                       );
+      allow update: if isAuthenticated() &&
+                       isValidAmbulance(request.resource.data) &&
+                       (
+                         isSuperAdmin() ||
+                         (
+                           (isOwner(resource.data.provider_user_id) ||
+                            ('admin_user_id' in resource.data && isOwner(resource.data.admin_user_id)) ||
+                            isAmbulanceAdmin()) &&
+                           areImmutableFieldsUnchanged(['id', 'provider_user_id', 'vehicle_number', 'created_at'])
+                         ) ||
+                         (
+                           'driver_user_id' in resource.data &&
+                           isOwner(resource.data.driver_user_id) &&
+                           request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                             'is_available', 'current_lat', 'current_lng', 'last_location_at', 'updated_at'
+                           ])
+                         )
+                       );
+      allow delete: if isOwner(resource.data.provider_user_id) || isSuperAdmin();
+    }
+
+    match /emergency_requests/{requestId} {
+      allow read: if isOwner(resource.data.patient_user_id) ||
+                     ('driver_user_id' in resource.data && isOwner(resource.data.driver_user_id)) ||
+                     ('assigned_driver_id' in resource.data && isOwner(resource.data.assigned_driver_id)) ||
+                     ('assigned_hospital_id' in resource.data && isHospitalAdminFor(resource.data.assigned_hospital_id)) ||
+                     isAmbulanceAdmin() ||
+                     isSuperAdmin();
+      allow create: if isAuthenticated() &&
+                       isValidEmergencyRequest(request.resource.data) &&
+                       (
+                         isSuperAdmin() ||
+                         (
+                           isOwner(request.resource.data.patient_user_id) &&
+                           request.resource.data.status in ['pending', 'searching'] &&
+                           (!('ambulance_id' in request.resource.data) || request.resource.data.ambulance_id == null) &&
+                           (!('assigned_driver_id' in request.resource.data) || request.resource.data.assigned_driver_id == null)
+                         )
+                       );
+      allow update: if isAuthenticated() &&
+                       isValidEmergencyRequest(request.resource.data) &&
+                       (
+                         isSuperAdmin() ||
+                         (
+                           isOwner(resource.data.patient_user_id) &&
+                           request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                             'status', 'notes', 'medical_profile_shared', 'updated_at'
+                           ]) &&
+                           (request.resource.data.status == resource.data.status || request.resource.data.status == 'cancelled')
+                         ) ||
+                         (
+                           (
+                             ('driver_user_id' in resource.data && isOwner(resource.data.driver_user_id)) ||
+                             ('assigned_driver_id' in resource.data && isOwner(resource.data.assigned_driver_id)) ||
+                             ('assigned_hospital_id' in resource.data && isHospitalAdminFor(resource.data.assigned_hospital_id)) ||
+                             isAmbulanceAdmin()
+                           ) &&
+                           areImmutableFieldsUnchanged(['id', 'patient_user_id', 'created_at'])
+                         )
+                       );
+      allow delete: if isSuperAdmin();
+    }
+
+    match /trips/{tripId} {
+      allow read: if isOwner(resource.data.patient_user_id) ||
+                     isOwner(resource.data.driver_user_id) ||
+                     ('hospital_id' in resource.data && isHospitalAdminFor(resource.data.hospital_id)) ||
+                     isAmbulanceAdmin() ||
+                     isSuperAdmin();
+      allow create: if isAuthenticated() &&
+                       isValidTrip(request.resource.data) &&
+                       (isAmbulanceAdmin() || isSuperAdmin());
+      allow update: if isAuthenticated() &&
+                       isValidTrip(request.resource.data) &&
+                       (
+                         isSuperAdmin() ||
+                         (
+                           (isOwner(resource.data.driver_user_id) ||
+                            ('hospital_id' in resource.data && isHospitalAdminFor(resource.data.hospital_id)) ||
+                            isAmbulanceAdmin()) &&
+                           !(resource.data.status in ['completed', 'cancelled']) &&
+                           areImmutableFieldsUnchanged([
+                             'id', 'emergency_request_id', 'ambulance_id',
+                             'patient_user_id', 'created_at'
+                           ])
+                         )
+                       );
+      allow delete: if isSuperAdmin();
+    }
+
+    match /tracking_history/{trackId} {
+      allow read: if isOwner(resource.data.patient_user_id) ||
+                     isOwner(resource.data.driver_user_id) ||
+                     isAmbulanceAdmin() ||
+                     isSuperAdmin();
+      // Protected after trip completion: cannot append tracking breadcrumbs once trip is completed/cancelled
+      allow create: if isAuthenticated() &&
+                       isValidTrackingHistory(request.resource.data) &&
+                       (
+                         isOwner(request.resource.data.driver_user_id) ||
+                         isAmbulanceAdmin() ||
+                         isSuperAdmin()
+                       ) &&
+                       exists(/databases/$(database)/documents/trips/$(request.resource.data.trip_id)) &&
+                       !(get(/databases/$(database)/documents/trips/$(request.resource.data.trip_id)).data.status in ['completed', 'cancelled']);
+      allow update, delete: if false;
+    }
+
+    // ===============================================================
+    // 7. Healthcare Benefits & Claims
+    // ===============================================================
+
+    match /benefits/{benefitId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() &&
+                       isValidBenefit(request.resource.data) &&
+                       (
+                         isSuperAdmin() ||
+                         (
+                           (
+                             isOwner(request.resource.data.provider_user_id) ||
+                             ('provider_id' in request.resource.data && isHospitalAdminFor(request.resource.data.provider_id))
+                           ) &&
+                           request.resource.data.approval_status == 'pending'
+                         )
+                       );
+      allow update: if isAuthenticated() &&
+                       isValidBenefit(request.resource.data) &&
+                       (
+                         isSuperAdmin() ||
+                         (
+                           isOwner(resource.data.provider_user_id) &&
+                           areImmutableFieldsUnchanged([
+                             'id', 'provider_user_id', 'approval_status',
+                             'approved_by', 'approved_at', 'created_at'
+                           ])
+                         )
+                       );
+      allow delete: if isOwner(resource.data.provider_user_id) || isSuperAdmin();
+    }
+
+    match /benefit_claims/{claimId} {
+      allow read: if isOwner(resource.data.patient_user_id) || isSuperAdmin();
+      // Patients can initiate a pending claim; backend Admin SDK validates & updates redemption status
+      allow create: if isAuthenticated() &&
+                       isValidBenefitClaim(request.resource.data) &&
+                       isOwner(request.resource.data.patient_user_id) &&
+                       request.resource.data.status == 'pending' &&
+                       (!('approval_status' in request.resource.data) ||
+                        request.resource.data.approval_status == 'pending');
+      allow update, delete: if false;
+    }
+
+    // ===============================================================
+    // 8. Laboratories, Pharmacies, Blood Network, Notifications, Audit Logs
+    // ===============================================================
+
+    match /laboratories/{labId} {
+      allow read: if resource.data.verification_status == 'verified' ||
+                     isOwner(resource.data.owner_user_id) ||
+                     isSuperAdmin();
+      allow create: if isAuthenticated() &&
+                       isValidLaboratory(request.resource.data) &&
+                       (
+                         isSuperAdmin() ||
+                         (
+                           isOwner(request.resource.data.owner_user_id) &&
+                           request.resource.data.verification_status in ['unverified', 'pending'] &&
+                           (!('is_verified' in request.resource.data) || request.resource.data.is_verified == false)
+                         )
+                       );
+      allow update: if isAuthenticated() &&
+                       isValidLaboratory(request.resource.data) &&
+                       (
+                         isSuperAdmin() ||
+                         (
+                           isOwner(resource.data.owner_user_id) &&
+                           areImmutableFieldsUnchanged([
+                             'id', 'owner_user_id', 'verification_status',
+                             'is_verified', 'rating', 'created_at'
+                           ])
+                         )
+                       );
+      allow delete: if isOwner(resource.data.owner_user_id) || isSuperAdmin();
+    }
+
+    match /diagnostic_tests/{testId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() &&
+                       isValidDiagnosticTest(request.resource.data) &&
+                       (
+                         ('owner_user_id' in request.resource.data && isOwner(request.resource.data.owner_user_id)) ||
+                         isLabOwner(request.resource.data.centre_id) ||
+                         isSuperAdmin()
+                       );
+      allow update: if isAuthenticated() &&
+                       isValidDiagnosticTest(request.resource.data) &&
+                       (
+                         isSuperAdmin() ||
+                         (
+                           (('owner_user_id' in resource.data && isOwner(resource.data.owner_user_id)) ||
+                            isLabOwner(resource.data.centre_id)) &&
+                           areImmutableFieldsUnchanged(['id', 'centre_id', 'owner_user_id', 'created_at'])
+                         )
+                       );
+      allow delete: if ('owner_user_id' in resource.data && isOwner(resource.data.owner_user_id)) ||
+                       isLabOwner(resource.data.centre_id) ||
+                       isSuperAdmin();
+    }
+
+    match /lab_bookings/{bookingId} {
+      allow read: if isOwner(resource.data.patient_user_id) ||
+                     ('lab_owner_id' in resource.data && isOwner(resource.data.lab_owner_id)) ||
+                     isLabOwner(resource.data.centre_id) ||
+                     isSuperAdmin();
+      allow create: if isAuthenticated() &&
+                       isValidLabBooking(request.resource.data) &&
+                       (
+                         isSuperAdmin() ||
+                         (
+                           isOwner(request.resource.data.patient_user_id) &&
+                           request.resource.data.status == 'pending' &&
+                           (!('payment_status' in request.resource.data) ||
+                            request.resource.data.payment_status in ['unpaid', 'pending'])
+                         )
+                       );
+      allow update: if isAuthenticated() &&
+                       isValidLabBooking(request.resource.data) &&
+                       (
+                         isSuperAdmin() ||
+                         (
+                           isOwner(resource.data.patient_user_id) &&
+                           resource.data.status in ['pending', 'confirmed'] &&
+                           request.resource.data.status == 'cancelled' &&
+                           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updated_at'])
+                         ) ||
+                         (
+                           (('lab_owner_id' in resource.data && isOwner(resource.data.lab_owner_id)) ||
+                            isLabOwner(resource.data.centre_id)) &&
+                           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'report_document_id', 'updated_at']) &&
+                           request.resource.data.status in ['sample_collected', 'processing', 'completed', 'cancelled']
+                         )
+                       );
+      allow delete: if isSuperAdmin();
+    }
+
+    match /pharmacies/{pharmacyId} {
+      allow read: if resource.data.verification_status == 'verified' ||
+                     isOwner(resource.data.owner_user_id) ||
+                     isSuperAdmin();
+      allow create: if isAuthenticated() &&
+                       isValidPharmacy(request.resource.data) &&
+                       (
+                         isSuperAdmin() ||
+                         (
+                           isOwner(request.resource.data.owner_user_id) &&
+                           request.resource.data.verification_status in ['unverified', 'pending'] &&
+                           (!('is_verified' in request.resource.data) || request.resource.data.is_verified == false)
+                         )
+                       );
+      allow update: if isAuthenticated() &&
+                       isValidPharmacy(request.resource.data) &&
+                       (
+                         isSuperAdmin() ||
+                         (
+                           isOwner(resource.data.owner_user_id) &&
+                           areImmutableFieldsUnchanged([
+                             'id', 'owner_user_id', 'verification_status',
+                             'is_verified', 'created_at'
+                           ])
+                         )
+                       );
+      allow delete: if isOwner(resource.data.owner_user_id) || isSuperAdmin();
+    }
+
+    match /blood_donors/{donorId} {
+      // Protect phone/address unless contact_consent == true and donor is available
+      allow read: if isOwner(resource.data.user_id) ||
+                     isSuperAdmin() ||
+                     (isAuthenticated() && resource.data.contact_consent == true && resource.data.is_available == true);
+      allow create: if isAuthenticated() &&
+                       isValidBloodDonor(request.resource.data) &&
+                       (isOwner(request.resource.data.user_id) || isSuperAdmin());
+      allow update: if isAuthenticated() &&
+                       isValidBloodDonor(request.resource.data) &&
+                       (
+                         isSuperAdmin() ||
+                         (
+                           isOwner(resource.data.user_id) &&
+                           areImmutableFieldsUnchanged(['id', 'user_id', 'created_at'])
+                         )
+                       );
+      allow delete: if isOwner(resource.data.user_id) || isSuperAdmin();
+    }
+
+    match /blood_requests/{requestId} {
+      // Schema strictly forbids PII (phone/email/address); active requests visible to authenticated users
+      allow read: if isOwner(resource.data.requester_user_id) ||
+                     ('hospital_id' in resource.data && isHospitalAdminFor(resource.data.hospital_id)) ||
+                     isSuperAdmin() ||
+                     (isAuthenticated() && resource.data.status in ['open', 'urgent', 'active']);
+      allow create: if isAuthenticated() &&
+                       isValidBloodRequest(request.resource.data) &&
+                       (
+                         isOwner(request.resource.data.requester_user_id) ||
+                         ('hospital_id' in request.resource.data && isHospitalAdminFor(request.resource.data.hospital_id)) ||
+                         isSuperAdmin()
+                       );
+      allow update: if isAuthenticated() &&
+                       isValidBloodRequest(request.resource.data) &&
+                       (
+                         isSuperAdmin() ||
+                         (
+                           (isOwner(resource.data.requester_user_id) ||
+                            ('hospital_id' in resource.data && isHospitalAdminFor(resource.data.hospital_id))) &&
+                           areImmutableFieldsUnchanged(['id', 'requester_user_id', 'created_at'])
+                         )
+                       );
+      allow delete: if isOwner(resource.data.requester_user_id) || isSuperAdmin();
+    }
+
+    match /notifications/{notificationId} {
+      allow read: if isOwner(resource.data.user_id) || isSuperAdmin();
+      allow create, delete: if false;
+      allow update: if isAuthenticated() &&
+                       isValidNotification(request.resource.data) &&
+                       isOwner(resource.data.user_id) &&
+                       request.resource.data.diff(resource.data).affectedKeys().hasOnly(['is_read', 'read_at']);
+    }
+
+    match /audit_logs/{logId} {
+      // Append-only via backend Admin SDK; readable by super_admin or subject owner for own access history
+      allow read: if isSuperAdmin() ||
+                     (isAuthenticated() && (
+                       ('user_id' in resource.data && resource.data.user_id == request.auth.uid) ||
+                       ('actor_user_id' in resource.data && resource.data.actor_user_id == request.auth.uid) ||
+                       ('target_user_id' in resource.data && resource.data.target_user_id == request.auth.uid)
+                     ));
+      allow create, update, delete: if false;
+    }
+
+    // ===============================================================
+    // Default Deny All Unmatched Paths
+    // ===============================================================
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
