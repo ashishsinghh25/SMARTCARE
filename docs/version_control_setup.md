@@ -1,8 +1,8 @@
 # Setting up Git for SMARTCARE (Windows)
 
-**The easiest way is GitHub Desktop. It brings its own Git, and [deployment_guide.md](deployment_guide.md), step 1, shows every click.** The commands below are for people who prefer PowerShell.
+**This is already done on the project computer (2026-12-13):** Git is installed, and the code is in the private repository `https://github.com/ashishsinghh25/SMARTCARE`. Sections 1 to 4 are for setting it up on another computer. To upload a change, see "Change something later" in [deployment_guide.md](deployment_guide.md).
 
-Git keeps a history of every change, so a bad edit can always be undone. It is also needed later to deploy to Render and Vercel through GitHub. Git is **not installed** on this computer yet.
+Git keeps a history of every change, so a bad edit can always be undone. Render and Vercel also take the code from GitHub.
 
 ## 1. Install Git for Windows
 

@@ -2,7 +2,7 @@
 
 This file is the hand-over point if work is interrupted. Read it first, then continue from **Exact next action**.
 
-_Last updated: 2026-12-13 (Stage 10 preparation finished; going online waits for the owner's accounts and approval)_
+_Last updated: 2026-12-13 (Stage 10: the code is on GitHub, private; next is the Neon database)_
 
 ## Resume point (read this first)
 **Completed:** Stages 1–7: audit, foundation, auth & security, dashboards, hospitals & doctors, ambulance & GPS
@@ -18,7 +18,7 @@ Stage 9 remaining features (`SMARTCARE_STAGE9_REPORT.md`).
 **The owner's full brief** (sections 1-31) is saved in `docs/master_brief.md`. Check every stage against it.
 
 **Now:** Stage 10 is prepared and tested on this computer (`SMARTCARE_STAGE10_REPORT.md`). **SMARTCARE is not online yet.**
-Creating accounts, uploading to GitHub and deploying wait for the owner's approval. Steps: `docs/deployment_guide.md`.
+The code is on GitHub (private). Neon, Render and Vercel need the owner's accounts. Steps: `docs/deployment_guide.md`.
 
 **Pending:**
 - Stage 10, last part: accounts, upload, deployment, check of the public website, `SMARTCARE_FINAL_REPORT.md`
@@ -67,7 +67,8 @@ decision: the Android app pre-fills an old demo e-mail, and Android must not be 
 | 2026-12-13 11:28 (before deployment) | `D:\SMARTCARE_BACKUPS\SMARTCARE_full_backup_2026-12-13_1128_before_deployment.zip` | 8,104 files = entries; zip test OK; DB integrity ok, 12 users |
 | 2026-12-11 20:52 (before Stage 5) | `D:\SMARTCARE_BACKUPS\SMARTCARE_full_backup_2026-12-11_2052_before_stage5.zip` (24.5 MB) | 7,978 entries = files on disk; zip test OK. The owner's server was running, so the DB was copied with SQLite's online backup (integrity "ok", 10 users). Script: `backup_project.py` in the session scratchpad |
 
-Git is **not installed** — see `docs/version_control_setup.md` (written in Stage 2) for installation.
+Git is installed since 2026-12-13 (`D:\Sapthhack\Git`). The code is in the PRIVATE repository `https://github.com/ashishsinghh25/SMARTCARE`,
+branch `main`. Commits use GitHub's anonymous noreply address. Never upload databases, `.env` or `storage/`.
 
 ## Stage status
 | Stage | Status |
@@ -353,10 +354,12 @@ Requirements: `docs/master_brief.md` sections 24, 25, 27, 28.
 - [x] Environment template (`.env.example`)
 - [x] Docs: deployment guide (GitHub, Neon, Render, Vercel), architecture, database, testing; final checklist
 - [x] Final test run, start on a copy of the live database, `SMARTCARE_STAGE10_REPORT.md`, backup
-- [ ] OWNER: approval and accounts (GitHub, Neon, Render, Vercel)
+- [x] GitHub: 250 files uploaded to the owner's private repository; scanned before for keys and private account data (none)
+- [ ] OWNER: accounts on Neon, Render, Vercel
 - [ ] First on Neon: start the app on this computer with an empty Neon test database and repeat the browser checks
 - [ ] Deployment, check of the public website, `SMARTCARE_FINAL_REPORT.md` with the public address
 
 ## Exact next action
-Wait for the owner's approval. Then follow `docs/deployment_guide.md` together, part by part: Git and GitHub (private
-repository), Neon, the PostgreSQL check on a Neon test database, Render, Vercel, check of the public website.
+The owner creates the Neon database (guide, step 2) and saves the connection string encrypted in
+`%USERPROFILE%\smartcare_neon.txt` (outside the project, never in the chat). Then: PostgreSQL check on a separate Neon test
+database, Render, Vercel, check of the public website.

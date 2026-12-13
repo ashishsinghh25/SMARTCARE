@@ -11,7 +11,9 @@ This guide brings SMARTCARE to a public address. You need about 45 minutes and f
 
 **What goes online, and what does not.** The online database starts empty and gets only the demo data. The accounts and records on your computer stay on your computer. The file `.gitignore` keeps databases, uploaded files and `.env` out of GitHub.
 
-## Step 1: GitHub
+## Step 1: GitHub (done on 2026-12-13)
+
+The code is in the private repository `https://github.com/ashishsinghh25/SMARTCARE`. Continue with step 2. The list below is only for setting it up again on another computer.
 
 1. Create an account on `https://github.com`.
 2. Install GitHub Desktop. Open PowerShell in any folder and run:
@@ -106,7 +108,17 @@ Open your website and check each line.
 
 ## Change something later
 
-Change the files on your computer, and test them. In GitHub Desktop choose **Commit**, then **Push origin**. Render and Vercel notice it and update by themselves.
+Change the files on your computer, and test them. Then open PowerShell and upload them:
+
+```powershell
+cd "D:\DTI PROJECT"
+git status --short
+git add .
+git commit -m "Say here what you changed"
+git push
+```
+
+Read the list that `git status --short` shows before you continue. Render and Vercel notice the upload and update by themselves.
 
 To take the app offline, choose **Suspend** in the settings of the Render service. The website then shows that it cannot reach the server.
 
