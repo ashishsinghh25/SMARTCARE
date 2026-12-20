@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { AlertTriangle, Inbox, Loader2, RefreshCw } from "lucide-react";
 import { apiFetch } from "../services/api";
+import { ProjectCredit } from "./PublicFooter";
 
 /**
  * Load one API resource for one dashboard section.
@@ -140,7 +141,8 @@ export class ErrorBoundary extends React.Component {
   render() {
     if (!this.state.failed) return this.props.children;
     return (
-      <div className="flex min-h-screen items-center justify-center bg-sc-bg p-6 text-sc-text">
+      <div className="flex min-h-screen flex-col bg-sc-bg p-6 text-sc-text">
+        <div className="flex flex-1 items-center justify-center">
         <div role="alert" className="max-w-md rounded-2xl border border-sc-border bg-sc-surface p-6 text-center shadow-clinical">
           <AlertTriangle className="mx-auto h-8 w-8 text-sc-danger" />
           <h1 className="mt-3 font-display text-lg font-extrabold">This screen could not be displayed</h1>
@@ -161,6 +163,8 @@ export class ErrorBoundary extends React.Component {
             </a>
           </div>
         </div>
+        </div>
+        <ProjectCredit />
       </div>
     );
   }
@@ -168,7 +172,8 @@ export class ErrorBoundary extends React.Component {
 
 export function NotFoundPage() {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-sc-bg p-6 text-sc-text">
+    <div className="flex min-h-screen flex-col bg-sc-bg p-6 text-sc-text">
+      <div className="flex flex-1 items-center justify-center">
       <div className="max-w-md rounded-2xl border border-sc-border bg-sc-surface p-6 text-center shadow-clinical">
         <p className="font-display text-4xl font-extrabold text-sc-primary">404</p>
         <h1 className="mt-2 font-display text-lg font-extrabold">Page not found</h1>
@@ -177,6 +182,8 @@ export function NotFoundPage() {
           Go to the home page
         </Link>
       </div>
+      </div>
+      <ProjectCredit />
     </div>
   );
 }

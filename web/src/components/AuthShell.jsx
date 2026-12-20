@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { Phone } from "lucide-react";
 import duskPhoto from "../assets/home/hospital-dusk-phone.webp";
 import { BrandLockup } from "./Brand";
+import { ProjectCredit } from "./PublicFooter";
 import { ThemeSwitch } from "./ThemeToggle";
 
 export const authInput = "h-12 w-full rounded-xl border border-sc-border bg-sc-elevated px-4 text-sm outline-none focus:border-sc-primary";
@@ -44,6 +45,7 @@ export function AuthShell({ children }) {
             112
           </a>
         </p>
+        <ProjectCredit className="mt-2" />
       </div>
     </div>
   );

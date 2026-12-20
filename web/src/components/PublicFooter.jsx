@@ -10,6 +10,15 @@ const LINKS = [
   ["/about#contact", "Contact"],
 ];
 
+/** The last line of every page: who made SMARTCARE. */
+export function ProjectCredit({ className = "" }) {
+  return (
+    <p className={`text-center text-xs text-sc-muted ${className}`}>
+      Just a student <abbr title="Design Thinking and Innovation" className="no-underline">DTI</abbr> project · Made by SNPSU students, Bangalore · 26CSE14
+    </p>
+  );
+}
+
 /** The foot of every page. It stays dark in both themes, like the picture at the top of the home page. */
 export function PublicFooter() {
   return (
@@ -53,6 +62,7 @@ export function PublicFooter() {
           </Link>
           .
         </p>
+        <ProjectCredit className="mt-4" />
       </div>
     </footer>
   );

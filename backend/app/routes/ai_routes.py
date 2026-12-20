@@ -42,7 +42,8 @@ def ai_info():
         {
             "gemini_configured": ai_service.gemini_configured(),
             "privacy_note": (
-                "Your questions are sent to Google Gemini to be answered. Do not type names, phone numbers or ID numbers."
+                "Your questions are sent to Google Gemini to be answered. On the free Gemini plan Google may keep them, and its staff may read them, "
+                "to improve its services. Do not type names, phone numbers, ID numbers or other personal details."
                 if ai_service.gemini_configured()
                 else "Answers come from SMARTCARE's own short health texts. No AI service is connected and nothing is sent to another company."
             ),

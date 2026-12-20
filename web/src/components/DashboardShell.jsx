@@ -4,6 +4,7 @@ import { ChevronDown, Home, LogOut, MapPin, Menu, Phone, Search, ShieldAlert, Us
 import { effectiveRole, useAuth } from "../context/AuthContext";
 import { Avatar } from "./Avatar";
 import { NotificationBell, useDismiss } from "./NotificationBell";
+import { ProjectCredit } from "./PublicFooter";
 import { TopBar } from "./PublicHeader";
 import { outlineButton, PhotoBand, SectionHead } from "./Sections";
 import { ThemeSwitch } from "./ThemeToggle";
@@ -193,7 +194,7 @@ export function DashboardShell({ title, subtitle, navItems = [], activeTab, onTa
           </div>
         </aside>
 
-        <main className="min-w-0 flex-1 px-4 pb-8 pt-5 sm:px-6">
+        <main className="flex min-h-[calc(100vh-72px)] min-w-0 flex-1 flex-col px-4 pb-8 pt-5 sm:px-6">
           {user?.verification_status === "pending_verification" && (
             <div role="status" className="mb-5 flex items-center gap-2.5 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs font-medium text-sc-warning">
               <ShieldAlert className="h-4 w-4 shrink-0" />
@@ -229,6 +230,7 @@ export function DashboardShell({ title, subtitle, navItems = [], activeTab, onTa
               />
             ))}
           {children}
+          <ProjectCredit className="mt-auto pt-10" />
         </main>
       </div>
     </div>

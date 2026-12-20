@@ -329,7 +329,7 @@ function ReportCheck({ records, recordId, info }) {
             {info?.gemini_configured && (
               <label className="flex gap-2.5 rounded-xl bg-sc-elevated p-3 text-xs">
                 <input type="checkbox" checked={useAi} onChange={(e) => setUseAi(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-sc-primary" />
-                <span>Let Google Gemini explain the values. Only test names, values and ranges are sent. Your name, the laboratory and the file are not.</span>
+                <span>Let Google Gemini explain the values. Only test names, values and ranges are sent. Your name, the laboratory and the file are not. On the free Gemini plan Google may keep what is sent to improve its services.</span>
               </label>
             )}
             <button type="submit" disabled={check.busy || !ready} className={`w-full ${primaryButton}`}>
