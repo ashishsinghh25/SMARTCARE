@@ -2,7 +2,7 @@
 
 This file is the hand-over point if work is interrupted. Read it first, then continue from **Exact next action**.
 
-_Last updated: 2026-12-13, evening (new design, bookable demo ambulances and the 218 places are online; the administrator is not online yet)_
+_Last updated: 2026-12-13, evening (new design, bookable demo ambulances and the 218 places are online; 2026-12-14: administrator online)_
 
 ## Resume point (read this first)
 **Completed:** Stages 1–9, each with a report `SMARTCARE_STAGE{2..9}_REPORT.md`; real healthcare directory
@@ -37,7 +37,6 @@ the owner's picture were not copied, because no real data exists for them.
 
 **Needs the owner:**
 - Render, Environment: save a copy of `VAULT_ENCRYPTION_KEY` (`CORS_ORIGINS` is set since 2026-12-13)
-- private super admin online (`scripts/create_super_admin.py`)
 - decision about the Android app: it pre-fills an old demo e-mail (Android must not be changed without approval)
 
 **Live DB:** at migration 0006 since the directory import (2026-12-12 17:07); 224 hospitals rows = 218 real + 6 demo; all 11 accounts unchanged. The next start of the app adds the 11 demo catalogue records of Stage 7.
@@ -140,7 +139,7 @@ Git is installed inside the project: `D:\DTI PROJECT\Git\cmd\git.exe` (ignored b
 - Drivers see every waiting booking (no hospital/zone scoping yet; needs zone data). Browser GPS pauses when the
   driver's screen is locked (a native app would be needed; Android is frozen).
 - Later: changing e-mail/phone needs a verified OTP flow; role changes are deliberately not offered in the UI.
-- Later: no password reset flow; JWT kept in browser localStorage; rate limiter is in-memory, so `render.yaml` starts exactly one worker.
+- Later: JWT kept in browser localStorage; rate limiter is in-memory, so `render.yaml` starts exactly one worker.
 - Payments stay TEST MODE: `test_verified_sig` is accepted only when PAYMENT_MODE is not live. Live mode checks the order,
   the signature and the webhook signature, but was never tried with a real Razorpay account.
 - Android (frozen) pre-fills the old `patient@smartcare.in` e-mail, which no longer logs in — needs owner approval.
@@ -345,7 +344,7 @@ Requirements: `docs/master_brief.md` sections 16-21. No new database migration: 
 - [x] Browser checks: video call with two browsers, all new pages on desktop, phone and dark
 - [x] Whole test suite, start on a copy of the live database, security review
 - [x] `SMARTCARE_STAGE9_REPORT.md`, docs, backup after Stage 9
-- Password reset stays open: it needs an e-mail or SMS service, which is NOT_CONFIGURED.
+- Password reset: added on 2026-12-20 (see "Forgot password" under Exact next action).
 
 ## Stage 10 plan (preparation done, deployment open)
 Requirements: `docs/master_brief.md` sections 24, 25, 27, 28.
@@ -380,8 +379,23 @@ Requirements: `docs/master_brief.md` sections 24, 25, 27, 28.
 - [x] OWNER: `CORS_ORIGINS` in Render
 - [x] Import of the 218 real places into the online database (safety branch `before-places-import` in Neon, deleted by Neon on 2026-12-27)
 - [x] Check of the public website with sign-in: 55 of 55 after the new design
-- [ ] OWNER: private super admin online, copy of `VAULT_ENCRYPTION_KEY`
+- [x] OWNER: private super admin online (2026-12-14). Database password changed in Neon and Render on the same day, because it had been pasted into a chat
+- [ ] OWNER: copy of `VAULT_ENCRYPTION_KEY`
+
+## Forgot password (2026-12-20)
+- One-time links (256-bit token, only its SHA-256 stored in the document collection `password_resets`, 30 minutes,
+  used once, a new link cancels the older one). A reset raises `password_version` in the account; every sign-in token
+  carries it as `pwv`, so all older sessions end. Old tokens without `pwv` stay valid until someone resets.
+- Ways to get a link: a Super Admin in Users and roles (reason required, audit log, the account is told in the app), or by
+  e-mail through Brevo's web API when `BREVO_API_KEY` and `MAIL_FROM_EMAIL` are set (Render's free plan blocks SMTP).
+  Without them the request page says NOT_CONFIGURED and points to the administrator. Never for demo accounts or Super Admins.
+- Files: `backend/app/services/password_reset_service.py`, `email_service.py`, `auth_routes.py`, `admin_routes.py`,
+  `auth_middleware.py`, `integration_status.py`, `settings.py`, `tests/test_password_reset.py` (12 tests);
+  `web/src/components/AuthShell.jsx`, `pages/LoginPage.jsx`, `ForgotPasswordPage.jsx`, `ResetPasswordPage.jsx`, `App.jsx`,
+  `dashboards/AdminPanels.jsx`; guide `docs/deployment_guide.md`. No database migration.
+- Tests: 408 of 408 backend tests; browser test on a throw-away database 19 of 19 plus 5 of 5. Real local DB unchanged (12 accounts).
 
 ## Exact next action
-Nothing is half finished. Open for the owner: the two points under "Needs the owner". Possible next work, only if the owner wants it:
-online storage for uploaded records, password reset (needs an e-mail service), the old e-mail in the Android app.
+Nothing is half finished. Forgot password is committed locally; online only after the owner agrees to upload it.
+Open for the owner: the points under "Needs the owner". Possible next work, only if the owner wants it:
+online storage for uploaded records, a Brevo account for reset e-mails, the old e-mail in the Android app.

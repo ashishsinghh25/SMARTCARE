@@ -478,8 +478,8 @@ def test_a_key_alone_never_means_live(client, checks, monkeypatch):
 def test_status_list_uses_only_the_four_words(client, checks, monkeypatch):
     items = {i["key"]: i["status"] for i in client.get("/api/system/integrations").get_json()["integrations"]}
     assert set(items.values()) <= {"LIVE", "DEMO", "NOT_CONFIGURED", "ERROR"}
-    assert set(items) == {"database", "ai", "ocr", "maps", "map_search", "routing", "gps", "payments", "abha", "hfr", "video", "notifications", "messaging", "firebase", "storage"}
-    assert (items["database"], items["payments"], items["storage"], items["messaging"], items["abha"]) == ("LIVE", "DEMO", "NOT_CONFIGURED", "NOT_CONFIGURED", "DEMO")
+    assert set(items) == {"database", "ai", "ocr", "maps", "map_search", "routing", "gps", "payments", "abha", "hfr", "video", "notifications", "email", "messaging", "firebase", "storage"}
+    assert (items["database"], items["payments"], items["storage"], items["email"], items["messaging"], items["abha"]) == ("LIVE", "DEMO", "NOT_CONFIGURED", "NOT_CONFIGURED", "NOT_CONFIGURED", "DEMO")
     monkeypatch.setattr(settings, "PAYMENT_MODE", "live")
     monkeypatch.setattr(settings, "RAZORPAY_KEY_ID", "")
     assert _status(client, "payments")["status"] == "NOT_CONFIGURED"

@@ -175,6 +175,24 @@ Without this step everything works except uploading files: health records, lab r
 
 This part was tested only with a stand-in, not with a real storage service.
 
+## Optional: send "Forgot password" e-mails
+
+"Forgot password" works without this step: a Super Admin opens **Users and roles**, clicks **Reset link** next to the
+person, and gives them the link personally. It works once, for 30 minutes.
+
+To let people get the link by e-mail themselves:
+
+1. Make a free account at Brevo (brevo.com, 300 e-mails a day) and confirm a sender e-mail address there.
+   Render's free plan blocks normal e-mail sending (SMTP), so SMARTCARE uses Brevo's web API instead.
+2. In Brevo, make an API key (SMTP & API, API keys).
+3. In Render, under **Environment**, add `BREVO_API_KEY` (the key), `MAIL_FROM_EMAIL` (the confirmed sender)
+   and `PUBLIC_WEB_URL` with the value `https://smartcare-tan.vercel.app`. Save.
+4. Ask for a link for your own account on the website and check that the e-mail arrives (also look in spam).
+   **System status** shows "E-mail" as LIVE only after an e-mail was really accepted.
+
+Without your own domain, e-mails sent from a Gmail address can land in spam. This part was tested only with a
+stand-in for Brevo, not with a real Brevo account.
+
 ## If something does not work
 
 | What you see | Reason and solution |

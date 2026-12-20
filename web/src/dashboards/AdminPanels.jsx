@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Search } from "lucide-react";
+import { Copy, KeyRound, Search } from "lucide-react";
 import { ConnectedServices } from "../components/ConnectedServices";
 import { Card, DemoTag, Field, formatWhen, inputClass, plainButton, primaryButton, StatusPill, words } from "../components/PartnerUI";
 import { ActionMessage, SectionState, useApiResource } from "../components/StatusViews";
@@ -29,6 +29,10 @@ export function UserManagementPanel() {
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState(null);
+  const [resetFor, setResetFor] = useState(null); // the account that gets a password reset link
+  const [resetReason, setResetReason] = useState("");
+  const [resetLink, setResetLink] = useState(null); // { name, url, expiresAt }
+  const [copied, setCopied] = useState(false);
 
   const params = new URLSearchParams({ limit: String(PAGE_SIZE), offset: String(offset) });
   if (role) params.set("role", role);
@@ -60,6 +64,38 @@ export function UserManagementPanel() {
       setMessage({ type: "error", text: err.message });
     } finally {
       setBusy(false);
+    }
+  };
+
+  // Forgot password without e-mail: a one-time link that the admin gives to this person only.
+  const makeResetLink = async (e) => {
+    e.preventDefault();
+    if (!resetFor) return;
+    setBusy(true);
+    setMessage(null);
+    try {
+      const res = await apiFetch(`/admin/users/${resetFor.id}/password-reset-link`, {
+        method: "POST",
+        body: JSON.stringify({ reason: resetReason.trim() }),
+      });
+      setResetLink({ name: resetFor.full_name || resetFor.id, url: `${window.location.origin}/reset-password#token=${res.token}`, expiresAt: res.expires_at });
+      setCopied(false);
+      setResetFor(null);
+      setResetReason("");
+    } catch (err) {
+      setMessage({ type: "error", text: err.message });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const copyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(resetLink.url);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+      setMessage({ type: "error", text: "The browser did not allow copying. Select the link and copy it by hand." });
     }
   };
 
@@ -137,6 +173,44 @@ export function UserManagementPanel() {
           </form>
         )}
 
+        {resetFor && (
+          <form onSubmit={makeResetLink} className="mb-4 space-y-3 rounded-2xl border border-amber-500/40 bg-amber-500/5 p-4 text-xs">
+            <p className="font-semibold">Make a password reset link for {resetFor.full_name}?</p>
+            <p className="text-sc-muted">
+              Give the link only to this person yourself, for example in person or to their own phone. It works once, for 30 minutes. The password changes only when they use it, and the account is told about the link.
+            </p>
+            <Field label="Reason (saved in the audit log)">
+              <input autoFocus required maxLength={300} value={resetReason} onChange={(e) => setResetReason(e.target.value)} className={inputClass} />
+            </Field>
+            <div className="flex gap-2">
+              <button type="submit" disabled={busy} className={primaryButton}>
+                {busy ? "Making..." : "Make link"}
+              </button>
+              <button type="button" onClick={() => setResetFor(null)} className={plainButton}>
+                Cancel
+              </button>
+            </div>
+          </form>
+        )}
+
+        {resetLink && (
+          <div role="status" className="mb-4 space-y-3 rounded-2xl border border-emerald-500/40 bg-emerald-500/5 p-4 text-xs">
+            <p className="font-semibold">Reset link for {resetLink.name}</p>
+            <div className="flex flex-wrap gap-2">
+              <input readOnly aria-label="Reset link" value={resetLink.url} onFocus={(e) => e.target.select()} className={`${inputClass} min-w-[240px] flex-1 font-mono`} />
+              <button type="button" onClick={copyLink} className={`${primaryButton} inline-flex items-center gap-1.5`}>
+                <Copy className="h-3.5 w-3.5" /> {copied ? "Copied" : "Copy"}
+              </button>
+            </div>
+            <p className="text-sc-muted">
+              Works once, until {formatWhen(resetLink.expiresAt)}. It is shown only now: SMARTCARE keeps no copy of it.
+            </p>
+            <button type="button" onClick={() => setResetLink(null)} className={plainButton}>
+              Close
+            </button>
+          </div>
+        )}
+
         <SectionState loading={users.loading && !users.data} error={users.error} onRetry={users.reload} isEmpty={rows.length === 0} emptyText="No accounts match.">
           <div className="overflow-x-auto">
             <table className="w-full min-w-[640px] text-left text-xs">
@@ -163,12 +237,28 @@ export function UserManagementPanel() {
                     <td className="py-3 pr-3">
                       <StatusPill status={u.is_active ? "active" : "suspended"} />
                     </td>
-                    <td className="py-3 text-right">
+                    <td className="space-x-2 whitespace-nowrap py-3 text-right">
+                      {u.role !== "super_admin" && !u.is_demo && u.is_active && (
+                        <button
+                          type="button"
+                          title="Make a one-time link to choose a new password"
+                          onClick={() => {
+                            setResetFor(u);
+                            setResetReason("");
+                            setResetLink(null);
+                            setPending(null);
+                          }}
+                          className={`${plainButton} inline-flex items-center gap-1`}
+                        >
+                          <KeyRound className="h-3.5 w-3.5" /> Reset link
+                        </button>
+                      )}
                       {u.role !== "super_admin" && (
                         <button
                           type="button"
                           onClick={() => {
                             setPending({ user: u, nextActive: !u.is_active });
+                            setResetFor(null);
                             setReason("");
                           }}
                           className={`${plainButton} ${u.is_active ? "text-sc-danger" : "text-sc-success"}`}

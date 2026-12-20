@@ -24,7 +24,7 @@ from sqlalchemy import text
 from app.config.settings import settings
 from app.db.models import AmbulanceLocation, AmbulanceUnit
 from app.db.session import engine, get_db_session
-from app.services import ai_service, consultation_service, integration_health, ocr_service
+from app.services import ai_service, consultation_service, email_service, integration_health, ocr_service
 from app.services.abdm_hfr_service import abdm_hfr_client
 from app.services.firebase_service import firebase_gw
 from app.services.object_storage import StorageError, check_storage, storage_problem
@@ -268,6 +268,16 @@ def _video() -> dict[str, Any]:
     return _item("video", name, DEMO, "Set up and ready to try, but no call has connected since the server started.")
 
 
+def _email() -> dict[str, Any]:
+    name = "E-mail (password reset links)"
+    if not email_service.email_configured():
+        return _item("email", name, NOT_CONFIGURED, "No e-mail service is connected, so no e-mail is sent. A Super Admin can make a reset link in Users and roles.")
+    seen = integration_health.last("email")
+    if not seen:
+        return _item("email", name, DEMO, "Brevo is set up, but no e-mail has been sent since the server started.")
+    return _by_last_call("email", name, "Brevo accepted the last password reset e-mail.", "A Super Admin can make a reset link in Users and roles.")
+
+
 def _firebase() -> dict[str, Any]:
     if settings.FIREBASE_MODE != "live":
         return _item("firebase", "Firebase", NOT_CONFIGURED, "Not used. Accounts and data are kept in SMARTCARE's own database.")
@@ -309,7 +319,8 @@ def integration_list() -> list[dict[str, Any]]:
         _hfr(),
         _video(),
         _item("notifications", "Notifications in the app", LIVE, "Messages appear under the bell. They need no outside service."),
-        _item("messaging", "E-mail, SMS and push messages", NOT_CONFIGURED, "No sending service is connected. Nothing is sent outside the app."),
+        _email(),
+        _item("messaging", "SMS and push messages", NOT_CONFIGURED, "No sending service is connected. No SMS or push message is sent."),
         _firebase(),
         _storage(),
     ]

@@ -130,7 +130,17 @@ def authenticate_token(token: str) -> tuple[Optional[dict[str, Any]], Optional[d
     user = get_user(claims["sub"])
     if not user or not user.get("is_active", True):
         return None, None, ("Account not found or deactivated", "ACCOUNT_INACTIVE")
+    # A password reset raises password_version: sessions from before it stop working (password_reset_service).
+    if _int(claims.get("pwv")) != _int(user.get("password_version")):
+        return None, None, ("Your password was changed. Please sign in with the new password.", "TOKEN_REVOKED")
     return user, claims, None
+
+
+def _int(value: Any) -> int:
+    try:
+        return int(value or 0)
+    except (TypeError, ValueError):
+        return 0
 
 
 def require_auth(roles: Optional[set[str]] = None, require_verified: bool = False):

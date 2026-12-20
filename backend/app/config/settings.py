@@ -206,6 +206,15 @@ class Settings:
     OTP_DEMO_MODE: bool = env_bool("OTP_DEMO_MODE", not IS_PRODUCTION)
     OTP_TTL_SECONDS: int = int(os.getenv("OTP_TTL_SECONDS", "300"))
     OTP_MAX_ATTEMPTS: int = int(os.getenv("OTP_MAX_ATTEMPTS", "5"))
+    # Forgot password: a link works once and for this many minutes (app/services/password_reset_service.py).
+    PASSWORD_RESET_TTL_MINUTES: int = int(os.getenv("PASSWORD_RESET_TTL_MINUTES", "30"))
+    # Website address put into reset e-mails. Empty: the first https:// address of CORS_ORIGINS.
+    PUBLIC_WEB_URL: str = os.getenv("PUBLIC_WEB_URL", "").strip().rstrip("/")
+    # E-mail through Brevo's web API (Render's free plan blocks normal SMTP mail). Both values are needed;
+    # MAIL_FROM_EMAIL must be a sender address confirmed in the Brevo account. Empty: no e-mail is sent.
+    BREVO_API_KEY: str = os.getenv("BREVO_API_KEY", "").strip()
+    MAIL_FROM_EMAIL: str = os.getenv("MAIL_FROM_EMAIL", "").strip()
+    MAIL_FROM_NAME: str = os.getenv("MAIL_FROM_NAME", "SMARTCARE").strip() or "SMARTCARE"
     # Largest accepted request body, in megabytes (medical record uploads allow up to 15 MB of file).
     MAX_REQUEST_MB: int = int(os.getenv("MAX_REQUEST_MB", "16"))
 

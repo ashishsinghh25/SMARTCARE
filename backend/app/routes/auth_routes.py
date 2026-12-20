@@ -22,8 +22,17 @@ from app.db.demo_identity import DEMO_ACCOUNTS, DEMO_PASSWORD
 from app.models.schemas import ALLOWED_STAFF_SUBROLES, ALLOWED_THEMES, DATA_USER_ENTERED, SUPPORTED_LANGUAGES
 from app.services.emergency_id_service import ensure_profile
 from app.services.firebase_service import firebase_gw
-from app.services.partner_service import notify_admins
+from app.services.partner_service import notify, notify_admins
 from app.utils.validation import profile_fields_problem
+from app.services.email_service import EmailNotSent, email_configured
+from app.services.password_reset_service import (
+    cancel_links_of,
+    create_link_token,
+    password_version,
+    reset_not_allowed,
+    send_reset_email,
+    use_link_token,
+)
 from app.services.otp_service import (
     OTP_LOCKED,
     OTP_OK,
@@ -324,7 +333,7 @@ def login():
         ), 403
 
     log_audit(actor_user_id=user["id"], actor_role=user["role"], action="USER_LOGIN", resource_type="user", resource_id=user["id"])
-    token = create_access_token(user["id"], user["role"])
+    token = create_access_token(user["id"], user["role"], {"pwv": password_version(user)})
     return jsonify({"access_token": token, "user": public_user_view(user)}), 200
 
 
@@ -445,3 +454,70 @@ def otp_verify():
     if result != OTP_OK:
         return jsonify({"error": "Invalid or expired OTP", "error_code": "OTP_INVALID"}), 400
     return jsonify({"verified": True}), 200
+
+
+# --- Forgot password -----------------------------------------------------------------------------
+# A one-time link (app/services/password_reset_service.py). It arrives by e-mail when an e-mail service
+# is set up; otherwise a Super Admin makes it in "Users and roles" (admin_routes) and hands it over.
+
+
+@auth_bp.post("/password-reset/request")
+def password_reset_request():
+    data = request.get_json(silent=True) or {}
+    email = normalize_email(data.get("email") or data.get("identifier"))
+    if not email or not EMAIL_RE.match(email) or len(email) > 180:
+        return _validation_error("Enter the e-mail address of your account.")
+    limited = check_limits(
+        [("password_reset:ip", client_ip(), 5, 900), ("password_reset:email", email, 3, 3600)],
+        "password reset requests",
+    )
+    if limited is not None:
+        return limited
+    if not email_configured():
+        return jsonify(
+            {
+                "error": "E-mail is not set up on this SMARTCARE server yet, so no reset e-mail can be sent. "
+                "Please ask the SMARTCARE administrator for a reset link.",
+                "error_code": "PASSWORD_RESET_EMAIL_NOT_CONFIGURED",
+                "integration_status": "NOT_CONFIGURED",
+            }
+        ), 503
+
+    # The answer is the same whether or not the address has an account, so nobody can test addresses.
+    sent = {
+        "status": "sent_if_account_exists",
+        "message": f"If an account uses this e-mail address, we have sent it a link. The link works for {settings.PASSWORD_RESET_TTL_MINUTES} minutes. Also look in the spam folder.",
+    }
+    user = find_user_by_identifier(email)
+    if not user or user.get("email") != email or reset_not_allowed(user):
+        return jsonify(sent), 200
+    token, _expires = create_link_token(user, made_by="email")
+    try:
+        send_reset_email(user, token)
+    except EmailNotSent:
+        cancel_links_of(user["id"])  # nobody received this link
+        return jsonify(
+            {"error": "The e-mail could not be sent right now. Please try again later.", "error_code": "EMAIL_NOT_SENT"}
+        ), 502
+    log_audit(actor_user_id=user["id"], actor_role=user["role"], action="PASSWORD_RESET_EMAIL_SENT", resource_type="user", resource_id=user["id"])
+    return jsonify(sent), 200
+
+
+@auth_bp.post("/password-reset/confirm")
+def password_reset_confirm():
+    data = request.get_json(silent=True) or {}
+    limited = check_limits([("password_reset_confirm:ip", client_ip(), 20, 900)], "password reset attempts")
+    if limited is not None:
+        return limited
+    password = data.get("new_password") or ""
+    if not isinstance(password, str) or not (8 <= len(password) <= 128):
+        return _validation_error("The new password must be 8 to 128 characters.")
+    if password == PUBLIC_DEMO_PASSWORD:
+        return _validation_error("This password is published for the demo accounts. Choose your own.")
+    user, problem = use_link_token(data.get("token"), password)
+    if problem:
+        code, message = problem
+        return jsonify({"error": message, "error_code": code}), 400
+    log_audit(actor_user_id=user["id"], actor_role=user["role"], action="PASSWORD_RESET_COMPLETED", resource_type="user", resource_id=user["id"])
+    notify(user["id"], "account", "Your password was changed", "Your password was changed with a reset link. If this was not you, tell the SMARTCARE administrator.")
+    return jsonify({"status": "password_changed", "message": "Your password is changed. Sign in with your new password."}), 200

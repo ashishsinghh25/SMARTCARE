@@ -11,6 +11,8 @@ import { SERVER_WAKING_EVENT } from "./services/api";
 const page = (load, name) => lazy(() => load().then((module) => ({ default: module[name] })));
 const AboutPage = page(() => import("./pages/AboutPage"), "AboutPage");
 const RegisterPage = page(() => import("./pages/RegisterPage"), "RegisterPage");
+const ForgotPasswordPage = page(() => import("./pages/ForgotPasswordPage"), "ForgotPasswordPage");
+const ResetPasswordPage = page(() => import("./pages/ResetPasswordPage"), "ResetPasswordPage");
 const LiveTrackPage = page(() => import("./pages/LiveTrackPage"), "LiveTrackPage");
 const SharedBookingTrackPage = page(() => import("./pages/SharedBookingTrackPage"), "SharedBookingTrackPage");
 const EmergencyIdPage = page(() => import("./pages/EmergencyIdPage"), "EmergencyIdPage");
@@ -90,6 +92,8 @@ export default function App() {
                 <Route path="/" element={<LandingPage />} />
                 <Route path="/login" element={<LoginPage />} />
                 <Route path="/register" element={<RegisterPage />} />
+                <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+                <Route path="/reset-password" element={<ResetPasswordPage />} />
                 <Route path="/about" element={<AboutPage />} />
                 <Route path="/track/booking/:token" element={<SharedBookingTrackPage />} />
                 <Route path="/track/:tripId" element={<LiveTrackPage />} />

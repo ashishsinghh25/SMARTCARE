@@ -19,6 +19,7 @@ from app.db.models import (
     HospitalVerification,
     VerificationHistory,
 )
+from app.config.settings import settings
 from app.db.session import get_db_session
 from app.middleware.auth_middleware import (
     ROLE_HOSPITAL_ADMIN,
@@ -37,6 +38,7 @@ from app.services.data_classification import (
 from app.services.facility_directory import DIRECTORY_SOURCE_TYPE, NOT_CARE_PROVIDERS, base_category
 from app.services.firebase_service import firebase_gw
 from app.services.partner_service import INDIA_TZ, india_now, notify
+from app.services.password_reset_service import create_link_token, reset_not_allowed
 from app.services.user_service import get_user, list_users, update_user
 from app.services.nationwide_import_service import (
     NATIONWIDE_STATUSES,
@@ -810,6 +812,41 @@ def admin_set_user_status(user_id: str):
         metadata={"reason": reason},
     )
     return jsonify({"user": _admin_user_row(updated)}), 200
+
+
+@admin_bp.post("/users/<user_id>/password-reset-link")
+@require_auth(roles={ROLE_SUPER_ADMIN})
+def admin_password_reset_link(user_id: str):
+    """Forgot password without e-mail: a one-time link that the Super Admin gives to the person personally.
+
+    The link is shown once and never stored (only its hash). Making it does not change the password; the
+    person chooses the new password. The account is told in the app, and the audit log keeps the reason."""
+    data = request.get_json(silent=True) or {}
+    reason = str(data.get("reason") or "").strip()
+    if not reason or len(reason) > MAX_ADMIN_REASON_CHARS:
+        return jsonify(
+            {"error": f"A reason of 1-{MAX_ADMIN_REASON_CHARS} characters is required", "error_code": "VALIDATION_ERROR"}
+        ), 422
+    if user_id == g.current_user["id"]:
+        return jsonify({"error": "You cannot make a reset link for your own account", "error_code": "SELF_CHANGE_FORBIDDEN"}), 403
+    target = get_user(user_id)
+    if not target:
+        return jsonify({"error": "User not found"}), 404
+    blocked = reset_not_allowed(target)
+    if blocked:
+        code, message = blocked
+        return jsonify({"error": message, "error_code": code}), 403
+    token, expires_at = create_link_token(target, made_by="admin", actor_user_id=g.current_user["id"])
+    log_audit(
+        actor_user_id=g.current_user["id"],
+        actor_role=g.current_user["role"],
+        action="PASSWORD_RESET_LINK_CREATED",
+        resource_type="user",
+        resource_id=user_id,
+        metadata={"reason": reason},
+    )
+    notify(user_id, "account", "A password reset link was made", "The SMARTCARE administrator made a link to reset your password. If you did not ask for it, tell the administrator.")
+    return jsonify({"token": token, "expires_at": expires_at, "valid_minutes": settings.PASSWORD_RESET_TTL_MINUTES}), 201
 
 
 @admin_bp.get("/audit-logs")

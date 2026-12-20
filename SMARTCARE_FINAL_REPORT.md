@@ -20,7 +20,7 @@ State: 13 December 2026. SMARTCARE is a student prototype. It is not certified h
 | Doctor dashboard | PASS | 0 | None found |
 | Hospital admin | PASS | 3 | None found |
 | Super admin | PASS | 1 | None found |
-| Authentication | PASS | 1 | "Forgot password" does not exist: it needs an e-mail or SMS service |
+| Authentication | PASS | 0 | "Forgot password" added on 2026-12-20: a Super Admin makes a one-time reset link; e-mail delivery is ready but NOT_CONFIGURED until a Brevo key is set |
 | Hospital discovery | PASS | 1 | The live search for more places depends on free public servers. They were down during the last check. The 218 saved places still work. |
 | Doctor discovery | PASS | 0 | Only the five fictional demo doctors can be booked, until real doctors register |
 | Appointments | PASS | 0 | None found |
