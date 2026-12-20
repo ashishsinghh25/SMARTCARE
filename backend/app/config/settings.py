@@ -116,7 +116,8 @@ class Settings:
     AI_PROVIDER: str = os.getenv("AI_PROVIDER", "simulated")
     GEMINI_API_KEY: str = os.getenv("GEMINI_API_KEY", "")
     GEMINI_MODEL: str = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
-    AI_TIMEOUT_SECONDS: int = int(os.getenv("AI_TIMEOUT_SECONDS", "20"))
+    # Google gives up after this many seconds (504). Gemini 3 models often need more than 20; the page waits 90.
+    AI_TIMEOUT_SECONDS: int = int(os.getenv("AI_TIMEOUT_SECONDS", "60"))
     # Path of the Tesseract program that reads text from photos. Empty: look for it on the PATH.
     TESSERACT_CMD: str = os.getenv("TESSERACT_CMD", "")
     OPENAI_API_KEY: str = os.getenv("OPENAI_API_KEY", "")

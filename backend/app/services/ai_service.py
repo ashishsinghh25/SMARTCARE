@@ -303,21 +303,39 @@ def _status(err: Exception) -> Optional[int]:
     return code if isinstance(code, int) else None
 
 
+def _config(model: str, *, think_less: bool = True):
+    """Gemini 3 and newer think before answering; "low" is enough for a short health answer and much faster."""
+    from google.genai import types
+
+    extra = {}
+    version = re.search(r"gemini-(\d+)", model)
+    if think_less and version and int(version.group(1)) >= 3:
+        extra["thinking_config"] = types.ThinkingConfig(thinking_level=types.ThinkingLevel.LOW)
+    return types.GenerateContentConfig(system_instruction=_RULES, temperature=0.3, max_output_tokens=2048, **extra)
+
+
+def _ask(client, model: str, prompt: str):
+    try:
+        return client.models.generate_content(model=model, contents=prompt, config=_config(model))
+    except Exception as err:
+        # A model that does not accept the thinking setting: ask once more without it.
+        if _status(err) == 400 and "think" in str(err).lower():
+            return client.models.generate_content(model=model, contents=prompt, config=_config(model, think_less=False))
+        raise
+
+
 def _generate(prompt: str) -> Optional[str]:
     """The model's text, or None. The outcome feeds the status page; the question itself is never logged."""
     global _found_model
     if not gemini_configured():
         return None
     try:
-        from google.genai import types
-
-        config = types.GenerateContentConfig(system_instruction=_RULES, temperature=0.3, max_output_tokens=2048)
         # Keep the client in a variable until the answer is there: the library closes its connection as soon
         # as nothing refers to the client any more, and "_client().models..." made every call fail (RuntimeError).
         with _client() as client:
             model = current_model()
             try:
-                res = client.models.generate_content(model=model, contents=prompt, config=config)
+                res = _ask(client, model, prompt)
             except Exception as err:
                 if _status(err) != 404:
                     raise
@@ -325,7 +343,7 @@ def _generate(prompt: str) -> Optional[str]:
                 if not candidates:
                     raise
                 model = candidates[0]
-                res = client.models.generate_content(model=model, contents=prompt, config=config)
+                res = _ask(client, model, prompt)
                 with _model_lock:
                     _found_model = model
                 logger.warning("%s is not available any more; using %s", settings.GEMINI_MODEL, model)

@@ -15,6 +15,10 @@ class _NotFound(Exception):
     code = 404
 
 
+class _BadRequest(Exception):
+    code = 400
+
+
 class _FakeModels:
     def __init__(self, owner):
         self.owner = owner
@@ -24,7 +28,10 @@ class _FakeModels:
             raise RuntimeError("Cannot send a request, as the client has been closed.")
         if model in self.owner["gone"]:
             raise _NotFound(f"models/{model} is not found")
+        if model in self.owner["no_thinking"] and config.thinking_config is not None:
+            raise _BadRequest("Thinking level is not supported for this model.")
         self.owner["calls"].append((model, contents, config.system_instruction))
+        self.owner["configs"].append(config)
         return type("Answer", (), {"text": "Around 37 degrees Celsius is normal for most adults."})()
 
     def list(self):
@@ -58,7 +65,7 @@ def _fake_client_class(state):
 def gemini(monkeypatch):
     from google import genai
 
-    state = {"calls": [], "gone": set(), "available": [], "lists": []}
+    state = {"calls": [], "gone": set(), "available": [], "lists": [], "no_thinking": set(), "configs": []}
     monkeypatch.setattr(settings, "AI_PROVIDER", "gemini")
     monkeypatch.setattr(settings, "GEMINI_API_KEY", "test-gemini-key")
     monkeypatch.setattr(genai, "Client", _fake_client_class(state))
@@ -116,3 +123,25 @@ def test_without_any_usable_model_the_guide_answers_and_the_status_names_the_err
     assert result["source"] == ai_service.SOURCE_GUIDE
     seen = integration_health.last("ai")
     assert seen["ok"] is False and "code 404" in seen["detail"]
+
+
+def test_gemini_3_models_think_less_and_others_are_asked_without_it(gemini, monkeypatch):
+    from google.genai import types
+
+    monkeypatch.setattr(settings, "GEMINI_MODEL", "gemini-3.8-flash")
+    ai_service.answer("How can I sleep better?", "en", "General Medicine")
+    assert gemini["configs"][-1].thinking_config.thinking_level == types.ThinkingLevel.LOW
+
+    monkeypatch.setattr(settings, "GEMINI_MODEL", "gemini-2.5-flash")
+    ai_service.answer("How can I sleep better?", "en", "General Medicine")
+    assert gemini["configs"][-1].thinking_config is None
+
+    # A model that refuses the setting still answers, asked once more without it.
+    monkeypatch.setattr(settings, "GEMINI_MODEL", "gemini-3.9-flash")
+    gemini["no_thinking"].add("gemini-3.9-flash")
+    result = ai_service.answer("How can I sleep better?", "en", "General Medicine")
+    assert result["source"] == ai_service.SOURCE_GEMINI and gemini["configs"][-1].thinking_config is None
+
+
+def test_google_is_given_enough_time():
+    assert settings.AI_TIMEOUT_SECONDS >= 45
