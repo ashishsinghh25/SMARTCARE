@@ -107,8 +107,37 @@ export class ApiError extends Error {
   }
 }
 
+/** Reads an answer sent as lines of JSON, hands each line to onLine as it arrives, and returns the last one. */
+async function readLines(res, onLine) {
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let last = null;
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      buffer += decoder.decode(value || new Uint8Array(), { stream: !done });
+      const lines = buffer.split("\n");
+      buffer = done ? "" : lines.pop();
+      for (const line of lines) {
+        if (!line.trim()) continue;
+        last = JSON.parse(line);
+        onLine(last);
+      }
+      if (done) return last;
+    }
+  } catch (err) {
+    if (err?.name === "AbortError") {
+      throw new ApiError("Request timed out while contacting SMARTCARE server.", { status: 0, code: "TIMEOUT" });
+    }
+    throw new ApiError("The answer was cut off. Please ask again.", { status: 0, code: "ANSWER_CUT_OFF" });
+  }
+}
+
 export async function apiFetch(path, options = {}) {
-  const { auth = true, headers = {}, timeoutMs = 15000, ...rest } = options;
+  // onLine: for answers sent as lines of JSON while they are written (application/x-ndjson). It is called
+  // with each line as it arrives, and apiFetch returns the last line.
+  const { auth = true, headers = {}, timeoutMs = 15000, onLine, ...rest } = options;
   const h = { ...headers };
   if (!(rest.body instanceof FormData) && !h["Content-Type"]) {
     h["Content-Type"] = "application/json";
@@ -146,11 +175,18 @@ export async function apiFetch(path, options = {}) {
     }
     throw new ApiError("Unable to connect to SMARTCARE server.", { status: 0, code: "BACKEND_UNREACHABLE" });
   }
-  clearTimeout(timer);
   lastAnswerAt = Date.now();
+  const contentType = res.headers?.get("content-type") || "";
+  if (onLine && res.ok && contentType.includes("ndjson")) {
+    try {
+      return await readLines(res, onLine);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  clearTimeout(timer);
 
   const rawText = await res.text().catch(() => "");
-  const contentType = res.headers?.get("content-type") || "";
   let data = {};
   let parsedJson = false;
   if (rawText) {

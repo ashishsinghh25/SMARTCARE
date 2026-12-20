@@ -405,6 +405,16 @@ Requirements: `docs/master_brief.md` sections 24, 25, 27, 28.
   Google stopped after 20 s (504), so the server now allows 60 s and asks Gemini 3 for low thinking.
 - Checked online 2026-12-20: English, Hindi and Kannada answers from gemini-3.8-flash, 30 to 52 seconds each (slow);
   emergency words still give 112 without the AI. Status page: AI assistant LIVE.
+- Owner: "its too slow", and later the page showed "Looking for an answer" with no answer. Online, Google answered
+  503 (model overloaded) and 504 (no answer within 60 s). Changes (not yet online when written):
+  - Gemini Flash is asked for "minimal" thinking (others "low"); a model that refuses a level gets the next one.
+  - When the model says busy (500, 503) or limit reached (429) within 15 s, one other model of the key is asked;
+    a slow failure is not repeated. The model list is asked from Google once per server start.
+  - New `POST /api/ai/chat/stream`: lines of JSON while Gemini writes, then the whole answer (it replaces the words;
+    the guide's answer when Gemini breaks halfway). `/api/ai/chat` is unchanged for other apps.
+  - The assistant page shows the question at once and Gemini's words as they arrive; status shows the time taken.
+  - Default `GEMINI_MODEL` is now gemini-3.8-flash (no 404 detour after every server start).
+  - Tests: 425 passed; browser test with a slow stand-in for Gemini 15/15 (first words after 2.4 s).
 
 ## Exact next action
 Nothing is half finished. Forgot password, the bottom line and the AI note are online (2026-12-20).

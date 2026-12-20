@@ -182,7 +182,9 @@ This part was tested only with a stand-in, not with a real storage service.
 3. Ask the assistant a question. **System status** shows the AI assistant as LIVE, with the model's name, after a real answer.
 
 If Google retires the model name, the server picks the best Flash model of the key by itself. On the free plan Google may
-keep the questions, so the chat tells people not to type personal details. Answers took 30 to 50 seconds in December 2026.
+keep the questions, so the chat tells people not to type personal details. The answer appears word by word while
+Gemini writes it. When a model is busy or at its daily limit, the server asks one other model of the key; when all
+are busy, SMARTCARE's own short texts answer. **System status** shows how long the last answer took.
 
 ## Optional: send "Forgot password" e-mails
 

@@ -1,6 +1,7 @@
+import json
 import uuid
 
-from flask import Blueprint, Response, g, jsonify, request
+from flask import Blueprint, Response, g, jsonify, request, stream_with_context
 
 from app.middleware.auth_middleware import ROLE_PATIENT, log_audit, require_auth
 from app.models.schemas import DATA_LIVE, DATA_SIMULATED, SUPPORTED_LANGUAGES
@@ -59,51 +60,97 @@ def ai_chat():
 
 
 def _answer_chat(data: dict):
+    msg, lang, refused = _checked_question(data)
+    if refused:
+        return refused
+    emergency = _emergency_reply(msg, lang)
+    if emergency:
+        return jsonify(emergency), 200
+    department = ai_service.suggest_department(msg)
+    return jsonify(_chat_reply(ai_service.answer(msg, lang, department), lang, department)), 200
+
+
+@ai_bp.post("/chat/stream")
+@require_auth()
+@rate_limit("ai_chat", 30, 600, key_func=_current_user_id, what="AI messages")
+def ai_chat_stream():
+    """The same answer as /chat, sent as lines of JSON (one per line) while Gemini writes it: {"type": "text"}
+    lines with the words so far, then one {"type": "answer"} line with the whole answer as /chat gives it.
+    The whole answer always comes last and replaces the words: when Gemini fails halfway, it is the guide's."""
+    msg, lang, refused = _checked_question(request.get_json(silent=True) or {})
+    if refused:
+        return refused
+    emergency = _emergency_reply(msg, lang)
+    department = None if emergency else ai_service.suggest_department(msg)
+
+    def lines():
+        if emergency:
+            yield _json_line({"type": "answer", **emergency})
+            return
+        for item in ai_service.answer_in_pieces(msg, lang, department):
+            if isinstance(item, str):
+                yield _json_line({"type": "text", "text": item})
+            else:
+                yield _json_line({"type": "answer", **_chat_reply(item, lang, department)})
+
+    return Response(
+        stream_with_context(lines()),
+        mimetype="application/x-ndjson",
+        # Proxies must pass each line on at once instead of collecting the whole answer first.
+        headers={"Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no"},
+    )
+
+
+def _json_line(item: dict) -> str:
+    return json.dumps(item, ensure_ascii=False) + "\n"
+
+
+def _checked_question(data: dict):
+    """(message, language, None), or (.., .., the error response) for a question that cannot be asked."""
     msg = str(data.get("message") or "").strip()
     lang = data.get("language", "en")
     if lang not in SUPPORTED_LANGUAGES:
         lang = "en"
     if not msg:
-        return jsonify({"error": "Message cannot be empty"}), 422
+        return msg, lang, (jsonify({"error": "Message cannot be empty"}), 422)
     if len(msg) > MAX_MESSAGE_CHARS:
-        return jsonify({"error": f"Message is too long (at most {MAX_MESSAGE_CHARS} characters)"}), 422
+        return msg, lang, (jsonify({"error": f"Message is too long (at most {MAX_MESSAGE_CHARS} characters)"}), 422)
+    return msg, lang, None
 
-    # Emergency signs are handled by fixed rules before anything else, so they never depend on an AI model.
+
+def _emergency_reply(msg: str, lang: str):
+    """Emergency signs are handled by fixed rules before anything else, so they never depend on an AI model."""
     emergency = ai_service.emergency_kind(msg)
-    if emergency:
-        crisis = emergency == "crisis"
-        reply = ai_service.CRISIS_TEXT if crisis else ai_service.EMERGENCY_TEXT.get(lang, ai_service.EMERGENCY_TEXT["en"])
-        return jsonify(
-            {
-                "reply": reply,
-                "title": None,
-                "points": [],
-                "source": ai_service.SOURCE_GUIDE,
-                "language": lang,
-                "emergency_escalation": True,
-                "emergency_kind": emergency,
-                "call_number": "14416" if crisis else "112",
-                "suggested_department": "Psychiatry" if crisis else "Emergency Medicine",
-                "disclaimer": DISCLAIMERS.get(lang, DISCLAIMERS["en"]),
-                "data_classification": DATA_SIMULATED,
-            }
-        ), 200
+    if not emergency:
+        return None
+    crisis = emergency == "crisis"
+    return {
+        "reply": ai_service.CRISIS_TEXT if crisis else ai_service.EMERGENCY_TEXT.get(lang, ai_service.EMERGENCY_TEXT["en"]),
+        "title": None,
+        "points": [],
+        "source": ai_service.SOURCE_GUIDE,
+        "language": lang,
+        "emergency_escalation": True,
+        "emergency_kind": emergency,
+        "call_number": "14416" if crisis else "112",
+        "suggested_department": "Psychiatry" if crisis else "Emergency Medicine",
+        "disclaimer": DISCLAIMERS.get(lang, DISCLAIMERS["en"]),
+        "data_classification": DATA_SIMULATED,
+    }
 
-    department = ai_service.suggest_department(msg)
-    answer = ai_service.answer(msg, lang, department)
+
+def _chat_reply(answer: dict, lang: str, department: str) -> dict:
     from_ai = answer["source"] == ai_service.SOURCE_GEMINI
-    return jsonify(
-        {
-            **answer,
-            "language": lang if from_ai else "en",
-            "language_note": None if from_ai or lang == "en" else f"These texts exist in English only. Answers in {SUPPORTED_LANGUAGES[lang]} need the AI service, which is not connected.",
-            "emergency_escalation": False,
-            "emergency_kind": None,
-            "suggested_department": department,
-            "disclaimer": DISCLAIMERS.get(lang, DISCLAIMERS["en"]),
-            "data_classification": DATA_LIVE if from_ai else DATA_SIMULATED,
-        }
-    ), 200
+    return {
+        **answer,
+        "language": lang if from_ai else "en",
+        "language_note": None if from_ai or lang == "en" else f"These texts exist in English only. Answers in {SUPPORTED_LANGUAGES[lang]} need the AI service, which is not connected.",
+        "emergency_escalation": False,
+        "emergency_kind": None,
+        "suggested_department": department,
+        "disclaimer": DISCLAIMERS.get(lang, DISCLAIMERS["en"]),
+        "data_classification": DATA_LIVE if from_ai else DATA_SIMULATED,
+    }
 
 
 @ai_bp.post("/voice")

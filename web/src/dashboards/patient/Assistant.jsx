@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { AlertTriangle, ArrowDown, ArrowUp, Check, Download, Mic, Minus, Phone, Send, Sparkles, Trash2 } from "lucide-react";
 import { Card, Field, formatWhen, inputClass, plainButton, primaryButton, useAction } from "../../components/PartnerUI";
 import { ActionMessage, SectionState, useApiResource } from "../../components/StatusViews";
@@ -59,11 +59,37 @@ function Chat({ go, info }) {
   const [text, setText] = useState("");
   const [chat, setChat] = useState([]);
   const [listening, setListening] = useState(false);
+  // The question and Gemini's words so far, while the answer is being written.
+  const [writing, setWriting] = useState(null);
+  const box = useRef(null);
   const ask = useAction();
 
+  useEffect(() => {
+    if (box.current) box.current.scrollTop = box.current.scrollHeight;
+  }, [chat, writing]);
+
   const send = async (question) => {
-    if (!question) return;
-    const answer = await ask.run(() => apiFetch("/ai/chat", { method: "POST", timeoutMs: PATIENT_WAIT, body: JSON.stringify({ message: question, language }) }));
+    if (!question || ask.busy) return;
+    setWriting({ question, text: "" });
+    const body = JSON.stringify({ message: question, language });
+    const answer = await ask.run(async () => {
+      try {
+        // The words appear as Google writes them; the last line is the whole answer and replaces them.
+        const last = await apiFetch("/ai/chat/stream", {
+          method: "POST",
+          timeoutMs: PATIENT_WAIT,
+          body,
+          onLine: (line) => line.type === "text" && setWriting((w) => w && { ...w, text: w.text + line.text }),
+        });
+        if (last?.type !== "answer") throw new Error("The answer was cut off. Please ask again.");
+        return last;
+      } catch (err) {
+        // A server without the step-by-step answer (for a few minutes during an update): ask the old way.
+        if (err.status === 404) return apiFetch("/ai/chat", { method: "POST", timeoutMs: PATIENT_WAIT, body });
+        throw err;
+      }
+    });
+    setWriting(null);
     if (answer) {
       setChat((c) => [...c, { question, answer }]);
       setText("");
@@ -97,8 +123,8 @@ function Chat({ go, info }) {
         </select>
       }
     >
-      <div className="max-h-[32rem] min-h-[18rem] space-y-4 overflow-y-auto rounded-2xl bg-sc-elevated p-4 text-sm" aria-live="polite">
-        {chat.length === 0 && (
+      <div ref={box} className="max-h-[32rem] min-h-[18rem] space-y-4 overflow-y-auto rounded-2xl bg-sc-elevated p-4 text-sm" aria-live="polite">
+        {chat.length === 0 && !writing && (
           <div className="mx-auto flex max-w-lg flex-col items-center py-6 text-center">
             <span className="flex h-12 w-12 items-center justify-center rounded-full bg-sc-secondary/10 text-sc-secondary">
               <Sparkles className="h-6 w-6" />
@@ -120,7 +146,19 @@ function Chat({ go, info }) {
             <Answer answer={answer} go={go} />
           </div>
         ))}
-        {ask.busy && <p className="text-xs text-sc-muted">Looking for an answer...</p>}
+        {writing && (
+          <div className="space-y-2.5">
+            <p className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-md bg-sc-primary px-4 py-2.5 text-white">{writing.question}</p>
+            {writing.text ? (
+              <div className="w-fit max-w-[90%] space-y-2.5 rounded-2xl rounded-bl-md border border-sc-border bg-sc-surface p-4">
+                <p className="whitespace-pre-line">{writing.text}</p>
+                <p className="text-xs font-medium text-sc-warning">Google Gemini is writing...</p>
+              </div>
+            ) : (
+              <p className="text-xs text-sc-muted">Looking for an answer... When Google is busy this can take up to a minute.</p>
+            )}
+          </div>
+        )}
       </div>
       <div className="mt-3">
         <ActionMessage message={ask.message} onClose={() => ask.setMessage(null)} />

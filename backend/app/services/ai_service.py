@@ -8,10 +8,12 @@ Emergency signs are checked first, by fixed rules, and never depend on an AI mod
 """
 from __future__ import annotations
 
+import itertools
 import logging
 import re
 import threading
-from typing import Any, Optional
+import time
+from typing import Any, Iterator, Optional
 
 from app.config.settings import settings
 from app.models.schemas import SUPPORTED_LANGUAGES
@@ -282,8 +284,16 @@ def current_model() -> str:
         return _found_model or settings.GEMINI_MODEL
 
 
+_listed_models: Optional[list[str]] = None
+
+
 def _candidate_models(client) -> list[str]:
-    """Text models this key may use, best first: stable Flash, then Flash-Lite, then others; newest version first."""
+    """Text models this key may use, best first: stable Flash, then Flash-Lite, then others; newest version first.
+    Google is asked once; the list is kept until the server restarts."""
+    global _listed_models
+    with _model_lock:
+        if _listed_models is not None:
+            return list(_listed_models)
     names = set()
     for model in client.models.list():
         name = (getattr(model, "name", "") or "").removeprefix("models/")
@@ -295,7 +305,10 @@ def _candidate_models(client) -> list[str]:
         version = re.search(r"gemini-(\d+(?:\.\d+)?)", name)
         return ("flash" in name and "lite" not in name, "flash" in name, "pro" not in name, float(version.group(1)) if version else 0.0)
 
-    return sorted(names, key=rank, reverse=True)
+    found = sorted(names, key=rank, reverse=True)
+    with _model_lock:
+        _listed_models = found
+    return list(found)
 
 
 def _status(err: Exception) -> Optional[int]:
@@ -303,61 +316,143 @@ def _status(err: Exception) -> Optional[int]:
     return code if isinstance(code, int) else None
 
 
-def _config(model: str, *, think_less: bool = True):
-    """Gemini 3 and newer think before answering; "low" is enough for a short health answer and much faster."""
+def _thinking_levels(model: str) -> list[Optional[str]]:
+    """Gemini 3 and newer think before they answer, and that thinking was most of the wait (30 to 50 seconds
+    with "low"). A short health answer needs very little: "minimal" for Flash models, "low" for the others.
+    A model that refuses a level is asked with the next one; None means no thinking setting at all."""
+    version = re.search(r"gemini-(\d+)", model)
+    if not version or int(version.group(1)) < 3:
+        return [None]
+    return (["MINIMAL"] if "flash" in model else []) + ["LOW", None]
+
+
+def _config(model: str, level: Optional[str]):
     from google.genai import types
 
-    extra = {}
-    version = re.search(r"gemini-(\d+)", model)
-    if think_less and version and int(version.group(1)) >= 3:
-        extra["thinking_config"] = types.ThinkingConfig(thinking_level=types.ThinkingLevel.LOW)
+    extra = {"thinking_config": types.ThinkingConfig(thinking_level=types.ThinkingLevel(level))} if level else {}
     return types.GenerateContentConfig(system_instruction=_RULES, temperature=0.3, max_output_tokens=2048, **extra)
 
 
-def _ask(client, model: str, prompt: str):
+def _try_levels(model: str, call):
+    """call(config) with the fastest thinking level the model accepts."""
+    levels = _thinking_levels(model)
+    for i, level in enumerate(levels):
+        try:
+            return call(_config(model, level))
+        except Exception as err:
+            if not (_status(err) == 400 and "think" in str(err).lower() and i + 1 < len(levels)):
+                raise
+
+
+# Google answers "busy" (500, 503) or "limit reached" (429) within seconds. Then one other model of the key
+# is asked (on the free plan every model has its own daily limit); a busy model with no other one is asked
+# once more. A slow failure (504 after AI_TIMEOUT_SECONDS) is not repeated: the person has waited enough.
+_BUSY = (429, 500, 503)
+_QUICK_FAILURE_SECONDS = 15
+
+
+def _with_available_model(client, start):
+    """(model, start(model)) with the configured model; when Google has retired that name (404), with the best
+    model this key may use; when that model is busy or at its limit, with the next best for this question."""
+    global _found_model
+    began = time.monotonic()
+    model = current_model()
     try:
-        return client.models.generate_content(model=model, contents=prompt, config=_config(model))
+        return model, start(model)
     except Exception as err:
-        # A model that does not accept the thinking setting: ask once more without it.
-        if _status(err) == 400 and "think" in str(err).lower():
-            return client.models.generate_content(model=model, contents=prompt, config=_config(model, think_less=False))
-        raise
+        status = _status(err)
+        retired = status == 404
+        busy = status in _BUSY and time.monotonic() - began < _QUICK_FAILURE_SECONDS
+        if not (retired or busy):
+            raise
+        try:
+            others = [m for m in _candidate_models(client) if m != model]
+        except Exception:  # the list itself failed: nothing else to try
+            others = []
+        if not others and (retired or status == 429):
+            raise
+        if not others:
+            time.sleep(1)
+        failed, model = model, (others[0] if others else model)
+        result = start(model)
+        if retired:
+            with _model_lock:
+                _found_model = model
+            logger.warning("%s is not available any more; using %s", failed, model)
+        else:
+            logger.warning("%s was busy (%s); this answer came from %s", failed, status, model)
+        return model, result
+
+
+def _record_failure(err: Exception) -> None:
+    detail = _error_detail(err)
+    logger.warning("%s", detail)
+    integration_health.record("ai", False, detail)
+
+
+def _record_answer(model: str, began: float, first_words: Optional[float] = None) -> None:
+    took = f"answered in {time.monotonic() - began:.1f} s"
+    if first_words is not None:
+        took += f", first words after {first_words - began:.1f} s"
+    integration_health.record("ai", True, f"{model} {took}")
 
 
 def _generate(prompt: str) -> Optional[str]:
     """The model's text, or None. The outcome feeds the status page; the question itself is never logged."""
-    global _found_model
     if not gemini_configured():
         return None
+    began = time.monotonic()
     try:
         # Keep the client in a variable until the answer is there: the library closes its connection as soon
         # as nothing refers to the client any more, and "_client().models..." made every call fail (RuntimeError).
         with _client() as client:
-            model = current_model()
-            try:
-                res = _ask(client, model, prompt)
-            except Exception as err:
-                if _status(err) != 404:
-                    raise
-                candidates = [m for m in _candidate_models(client) if m != model]
-                if not candidates:
-                    raise
-                model = candidates[0]
-                res = _ask(client, model, prompt)
-                with _model_lock:
-                    _found_model = model
-                logger.warning("%s is not available any more; using %s", settings.GEMINI_MODEL, model)
+
+            def ask(model):
+                return _try_levels(model, lambda config: client.models.generate_content(model=model, contents=prompt, config=config))
+
+            model, res = _with_available_model(client, ask)
             text = (res.text or "").strip()
         if not text:
             integration_health.record("ai", False, "Gemini sent an empty answer")
             return None
-        integration_health.record("ai", True, f"{model} answered")
+        _record_answer(model, began)
         return text[:4000]
     except Exception as err:  # the assistant falls back to the guide, whatever went wrong
-        detail = _error_detail(err)
-        logger.warning("%s", detail)
-        integration_health.record("ai", False, detail)
+        _record_failure(err)
         return None
+
+
+def _stream_text(prompt: str) -> Iterator[str]:
+    """Gemini's answer in pieces, as Google writes it. Raises when Gemini fails, also halfway through."""
+    began = time.monotonic()
+    first_words = None
+    with _client() as client:
+
+        def start(model):
+            def call(config):
+                # The library sends the request when the first piece is asked for, so errors show up here.
+                pieces = client.models.generate_content_stream(model=model, contents=prompt, config=config)
+                first = next(pieces, None)
+                return itertools.chain([] if first is None else [first], pieces)
+
+            return _try_levels(model, call)
+
+        model, pieces = _with_available_model(client, start)
+        for piece in pieces:
+            text = getattr(piece, "text", None) or ""
+            if text:
+                first_words = first_words or time.monotonic()
+                yield text
+    _record_answer(model, began, first_words)
+
+
+def _question(message: str, language: str, department: str) -> str:
+    return f"Answer in {SUPPORTED_LANGUAGES[language]}. Department that fits best: {department}. Question: {message}"
+
+
+def _guide_reply(message: str, department: str) -> dict[str, Any]:
+    guide = guide_answer(message, department)
+    return {"source": SOURCE_GUIDE, "reply": f"{guide['title']}. {' '.join(guide['points'])}", **guide}
 
 
 def check_gemini() -> None:
@@ -367,11 +462,33 @@ def check_gemini() -> None:
 
 
 def answer(message: str, language: str, department: str) -> dict[str, Any]:
-    text = _generate(f"Answer in {SUPPORTED_LANGUAGES[language]}. Department that fits best: {department}. Question: {message}")
+    text = _generate(_question(message, language, department))
     if text:
         return {"source": SOURCE_GEMINI, "reply": text, "title": None, "points": [], "matched": True}
-    guide = guide_answer(message, department)
-    return {"source": SOURCE_GUIDE, "reply": f"{guide['title']}. {' '.join(guide['points'])}", **guide}
+    return _guide_reply(message, department)
+
+
+def answer_in_pieces(message: str, language: str, department: str) -> Iterator[Any]:
+    """Gemini's words (str) as they are written, then the whole answer (dict), like answer() gives it.
+    When Gemini fails, also halfway through, the whole answer is the guide's, and it replaces the pieces."""
+    pieces: list[str] = []
+    finished = False
+    if gemini_configured():
+        try:
+            for piece in _stream_text(_question(message, language, department)):
+                pieces.append(piece)
+                yield piece
+            finished = True
+        except Exception as err:  # whatever went wrong, the guide answers
+            _record_failure(err)
+            pieces = []
+    text = "".join(pieces).strip()
+    if text:
+        yield {"source": SOURCE_GEMINI, "reply": text[:4000], "title": None, "points": [], "matched": True}
+        return
+    if finished:
+        integration_health.record("ai", False, "Gemini sent an empty answer")
+    yield _guide_reply(message, department)
 
 
 def explain_report(parameters: list[dict[str, Any]], language: str = "en") -> Optional[str]:
