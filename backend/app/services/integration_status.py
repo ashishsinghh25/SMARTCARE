@@ -190,7 +190,7 @@ def _by_last_call(key: str, service: str, live_text: str, error_text: str) -> di
 def _ai() -> dict[str, Any]:
     if not ai_service.gemini_configured():
         return _item("ai", "AI assistant", NOT_CONFIGURED, "No AI service is connected. Questions are answered from SMARTCARE's own short health texts.")
-    return _by_last_call("ai", "AI assistant", f"Google Gemini answers questions ({settings.GEMINI_MODEL}).", "Until it works again, SMARTCARE's own short health texts are used.")
+    return _by_last_call("ai", "AI assistant", f"Google Gemini answers questions ({ai_service.current_model()}).", "Until it works again, SMARTCARE's own short health texts are used.")
 
 
 def _ocr() -> dict[str, Any]:

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import logging
 import re
+import threading
 from typing import Any, Optional
 
 from app.config.settings import settings
@@ -269,26 +270,70 @@ def _error_detail(err: Exception) -> str:
     return f"Gemini did not answer ({type(err).__name__}{f', code {code}' if isinstance(code, int) else ''})"
 
 
+# Google retires model names (gemini-2.5-flash answered 404 in December 2026). When the configured name is
+# gone, the server asks Google which models this key may use and keeps the best Flash model it finds.
+_SKIP_IN_NAME = ("preview", "exp", "tts", "image", "live", "audio", "embedding", "robotics", "computer", "native", "learnlm")
+_model_lock = threading.Lock()
+_found_model: Optional[str] = None
+
+
+def current_model() -> str:
+    with _model_lock:
+        return _found_model or settings.GEMINI_MODEL
+
+
+def _candidate_models(client) -> list[str]:
+    """Text models this key may use, best first: stable Flash, then Flash-Lite, then others; newest version first."""
+    names = set()
+    for model in client.models.list():
+        name = (getattr(model, "name", "") or "").removeprefix("models/")
+        actions = getattr(model, "supported_actions", None) or []
+        if name.startswith("gemini-") and "generateContent" in actions and not any(w in name for w in _SKIP_IN_NAME):
+            names.add(name)
+
+    def rank(name: str):
+        version = re.search(r"gemini-(\d+(?:\.\d+)?)", name)
+        return ("flash" in name and "lite" not in name, "flash" in name, "pro" not in name, float(version.group(1)) if version else 0.0)
+
+    return sorted(names, key=rank, reverse=True)
+
+
+def _status(err: Exception) -> Optional[int]:
+    code = getattr(err, "code", None) or getattr(err, "status_code", None)
+    return code if isinstance(code, int) else None
+
+
 def _generate(prompt: str) -> Optional[str]:
     """The model's text, or None. The outcome feeds the status page; the question itself is never logged."""
+    global _found_model
     if not gemini_configured():
         return None
     try:
         from google.genai import types
 
+        config = types.GenerateContentConfig(system_instruction=_RULES, temperature=0.3, max_output_tokens=2048)
         # Keep the client in a variable until the answer is there: the library closes its connection as soon
         # as nothing refers to the client any more, and "_client().models..." made every call fail (RuntimeError).
         with _client() as client:
-            res = client.models.generate_content(
-                model=settings.GEMINI_MODEL,
-                contents=prompt,
-                config=types.GenerateContentConfig(system_instruction=_RULES, temperature=0.3, max_output_tokens=2048),
-            )
+            model = current_model()
+            try:
+                res = client.models.generate_content(model=model, contents=prompt, config=config)
+            except Exception as err:
+                if _status(err) != 404:
+                    raise
+                candidates = [m for m in _candidate_models(client) if m != model]
+                if not candidates:
+                    raise
+                model = candidates[0]
+                res = client.models.generate_content(model=model, contents=prompt, config=config)
+                with _model_lock:
+                    _found_model = model
+                logger.warning("%s is not available any more; using %s", settings.GEMINI_MODEL, model)
             text = (res.text or "").strip()
         if not text:
             integration_health.record("ai", False, "Gemini sent an empty answer")
             return None
-        integration_health.record("ai", True, f"{settings.GEMINI_MODEL} answered")
+        integration_health.record("ai", True, f"{model} answered")
         return text[:4000]
     except Exception as err:  # the assistant falls back to the guide, whatever went wrong
         detail = _error_detail(err)

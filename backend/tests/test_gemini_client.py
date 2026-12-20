@@ -9,6 +9,12 @@ from app.config.settings import settings
 from app.services import ai_service, integration_health
 
 
+class _NotFound(Exception):
+    """Like google.genai.errors.ClientError for a model name Google does not know (any more)."""
+
+    code = 404
+
+
 class _FakeModels:
     def __init__(self, owner):
         self.owner = owner
@@ -16,15 +22,21 @@ class _FakeModels:
     def generate_content(self, model, contents, config):
         if self.owner["closed"]:
             raise RuntimeError("Cannot send a request, as the client has been closed.")
+        if model in self.owner["gone"]:
+            raise _NotFound(f"models/{model} is not found")
         self.owner["calls"].append((model, contents, config.system_instruction))
         return type("Answer", (), {"text": "Around 37 degrees Celsius is normal for most adults."})()
+
+    def list(self):
+        self.owner["lists"].append(1)
+        return [type("Model", (), {"name": f"models/{name}", "supported_actions": actions})() for name, actions in self.owner["available"]]
 
 
 def _fake_client_class(state):
     class FakeClient:
         def __init__(self, api_key, http_options=None):
             assert api_key == "test-gemini-key"
-            self._state = {"closed": False, "calls": state["calls"]}
+            self._state = state | {"closed": False}
             self.models = _FakeModels(self._state)
 
         def close(self):
@@ -46,10 +58,11 @@ def _fake_client_class(state):
 def gemini(monkeypatch):
     from google import genai
 
-    state = {"calls": []}
+    state = {"calls": [], "gone": set(), "available": [], "lists": []}
     monkeypatch.setattr(settings, "AI_PROVIDER", "gemini")
     monkeypatch.setattr(settings, "GEMINI_API_KEY", "test-gemini-key")
     monkeypatch.setattr(genai, "Client", _fake_client_class(state))
+    monkeypatch.setattr(ai_service, "_found_model", None)
     integration_health.reset()
     return state
 
@@ -73,3 +86,33 @@ def test_chat_route_marks_gemini_answers(client, gemini):
     calls = len(gemini["calls"])
     res = client.post("/api/ai/chat", json={"message": "I have chest pain", "language": "en"}, headers=headers)
     assert res.get_json()["emergency_escalation"] is True and len(gemini["calls"]) == calls
+
+
+def test_a_retired_model_is_replaced_by_the_best_flash_model_of_the_key(gemini):
+    gemini["gone"].add(settings.GEMINI_MODEL)
+    text_only = ["generateContent", "countTokens"]
+    gemini["available"] = [
+        ("gemini-3.5-flash-lite", text_only),
+        ("gemini-3.8-flash", text_only),
+        ("gemini-3.9-flash-preview-11-2026", text_only),
+        ("gemini-3.8-flash-image", text_only),
+        ("gemini-3.8-pro", text_only),
+        ("gemini-embedding-001", ["embedContent"]),
+        ("gemini-3.5-flash", text_only),
+    ]
+    first = ai_service.answer("What is a normal body temperature?", "en", "General Medicine")
+    assert first["source"] == ai_service.SOURCE_GEMINI
+    assert gemini["calls"][-1][0] == "gemini-3.8-flash" and ai_service.current_model() == "gemini-3.8-flash"
+    assert integration_health.last("ai")["detail"] == "gemini-3.8-flash answered"
+    # The next question goes straight to the model that works, without asking Google for the list again.
+    ai_service.answer("How much water should I drink?", "en", "General Medicine")
+    assert len(gemini["lists"]) == 1 and gemini["calls"][-1][0] == "gemini-3.8-flash"
+
+
+def test_without_any_usable_model_the_guide_answers_and_the_status_names_the_error(gemini):
+    gemini["gone"].add(settings.GEMINI_MODEL)
+    gemini["available"] = [("gemini-embedding-001", ["embedContent"])]
+    result = ai_service.answer("What is a normal body temperature?", "en", "General Medicine")
+    assert result["source"] == ai_service.SOURCE_GUIDE
+    seen = integration_health.last("ai")
+    assert seen["ok"] is False and "code 404" in seen["detail"]
