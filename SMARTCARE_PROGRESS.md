@@ -400,6 +400,11 @@ Requirements: `docs/master_brief.md` sections 24, 25, 27, 28.
   `web/src/components/PublicFooter.jsx`, used by PublicFooter, AuthShell, DashboardShell and the error/404 screens).
 - Owner set `AI_PROVIDER=gemini` and `GEMINI_API_KEY` in Render (free Gemini plan). The assistant's privacy note says that
   Google may keep questions on the free plan. Emergency words are still answered by fixed rules first.
+- Three fixes were needed before Gemini answered online: the client was closed before the call (RuntimeError);
+  gemini-2.5-flash is retired (404), so the server now picks the best Flash model of the key itself (gemini-3.8-flash);
+  Google stopped after 20 s (504), so the server now allows 60 s and asks Gemini 3 for low thinking.
+- Checked online 2026-12-20: English, Hindi and Kannada answers from gemini-3.8-flash, 30 to 52 seconds each (slow);
+  emergency words still give 112 without the AI. Status page: AI assistant LIVE.
 
 ## Exact next action
 Nothing is half finished. Forgot password, the bottom line and the AI note are online (2026-12-20).

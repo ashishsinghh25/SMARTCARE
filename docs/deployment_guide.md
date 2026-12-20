@@ -175,6 +175,15 @@ Without this step everything works except uploading files: health records, lab r
 
 This part was tested only with a stand-in, not with a real storage service.
 
+## Optional: AI answers in the health assistant (switched on 2026-12-20)
+
+1. At aistudio.google.com make a free API key (Get API key, Create API key).
+2. In Render, under **Environment**, add `AI_PROVIDER` = `gemini` and `GEMINI_API_KEY` = the key. Save, rebuild and deploy.
+3. Ask the assistant a question. **System status** shows the AI assistant as LIVE, with the model's name, after a real answer.
+
+If Google retires the model name, the server picks the best Flash model of the key by itself. On the free plan Google may
+keep the questions, so the chat tells people not to type personal details. Answers took 30 to 50 seconds in December 2026.
+
 ## Optional: send "Forgot password" e-mails
 
 "Forgot password" works without this step: a Super Admin opens **Users and roles**, clicks **Reset link** next to the
