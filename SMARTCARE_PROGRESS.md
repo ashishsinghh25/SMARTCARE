@@ -423,6 +423,8 @@ Requirements: `docs/master_brief.md` sections 24, 25, 27, 28.
   default model gemini-3.5-flash-lite, and the model list ranks Flash-Lite first; a refused thinking level is
   remembered; Gemini 3 models keep their own temperature; the same question in the same language is answered
   from the server's memory for 6 hours (at most 200 answers, never stored). Tests: 430 passed.
+- Online since push 2e38607 (2026-12-20), gemini-3.5-flash-lite: English 2.9 s and 4.3 s, Kannada 3.3 s, a repeated
+  question 0.2 s from memory, emergency 112 at once (0.3 s). Before: 8 to 22 s, and 39 to 60 s before that.
 
 ## Exact next action
 Nothing is half finished. Forgot password, the bottom line and the AI note are online (2026-12-20).
