@@ -415,6 +415,9 @@ Requirements: `docs/master_brief.md` sections 24, 25, 27, 28.
   - The assistant page shows the question at once and Gemini's words as they arrive; status shows the time taken.
   - Default `GEMINI_MODEL` is now gemini-3.8-flash (no 404 detour after every server start).
   - Tests: 425 passed; browser test with a slow stand-in for Gemini 15/15 (first words after 2.4 s).
+- Online since push 9477f1a (2026-12-20): Gemini answered in 8, 11 and 22 seconds (before: 39 to 60). Google sends
+  the whole answer within about a second after a wait, so the wait is Google's, not the writing. Several questions
+  within a minute gave 429 (free per-minute limit); one minute later Gemini answered again. Emergency still 112 at once.
 
 ## Exact next action
 Nothing is half finished. Forgot password, the bottom line and the AI note are online (2026-12-20).
