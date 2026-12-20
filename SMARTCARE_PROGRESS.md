@@ -395,7 +395,13 @@ Requirements: `docs/master_brief.md` sections 24, 25, 27, 28.
   `dashboards/AdminPanels.jsx`; guide `docs/deployment_guide.md`. No database migration.
 - Tests: 408 of 408 backend tests; browser test on a throw-away database 19 of 19 plus 5 of 5. Real local DB unchanged (12 accounts).
 
+## Bottom line and AI (2026-12-20)
+- Every page ends with "Just a student DTI project · Made by SNPSU students, Bangalore · 26CSE14" (`ProjectCredit` in
+  `web/src/components/PublicFooter.jsx`, used by PublicFooter, AuthShell, DashboardShell and the error/404 screens).
+- Owner set `AI_PROVIDER=gemini` and `GEMINI_API_KEY` in Render (free Gemini plan). The assistant's privacy note says that
+  Google may keep questions on the free plan. Emergency words are still answered by fixed rules first.
+
 ## Exact next action
-Nothing is half finished. Forgot password is committed locally; online only after the owner agrees to upload it.
+Nothing is half finished. Forgot password, the bottom line and the AI note are online (2026-12-20).
 Open for the owner: the points under "Needs the owner". Possible next work, only if the owner wants it:
 online storage for uploaded records, a Brevo account for reset e-mails, the old e-mail in the Android app.

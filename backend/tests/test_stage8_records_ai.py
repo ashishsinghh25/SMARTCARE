@@ -400,6 +400,13 @@ class _FakeGemini:
     def __init__(self, result):
         self.result, self.prompts, self.models = result, [], self
 
+    # Like google-genai's Client: used in a "with" block, which closes it afterwards.
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        return None
+
     def generate_content(self, *, model, contents, config):
         self.prompts.append(contents)
         if isinstance(self.result, Exception):

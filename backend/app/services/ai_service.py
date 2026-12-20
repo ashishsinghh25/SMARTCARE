@@ -276,12 +276,15 @@ def _generate(prompt: str) -> Optional[str]:
     try:
         from google.genai import types
 
-        res = _client().models.generate_content(
-            model=settings.GEMINI_MODEL,
-            contents=prompt,
-            config=types.GenerateContentConfig(system_instruction=_RULES, temperature=0.3, max_output_tokens=2048),
-        )
-        text = (res.text or "").strip()
+        # Keep the client in a variable until the answer is there: the library closes its connection as soon
+        # as nothing refers to the client any more, and "_client().models..." made every call fail (RuntimeError).
+        with _client() as client:
+            res = client.models.generate_content(
+                model=settings.GEMINI_MODEL,
+                contents=prompt,
+                config=types.GenerateContentConfig(system_instruction=_RULES, temperature=0.3, max_output_tokens=2048),
+            )
+            text = (res.text or "").strip()
         if not text:
             integration_health.record("ai", False, "Gemini sent an empty answer")
             return None
