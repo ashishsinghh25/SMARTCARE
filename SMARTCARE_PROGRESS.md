@@ -418,6 +418,11 @@ Requirements: `docs/master_brief.md` sections 24, 25, 27, 28.
 - Online since push 9477f1a (2026-12-20): Gemini answered in 8, 11 and 22 seconds (before: 39 to 60). Google sends
   the whole answer within about a second after a wait, so the wait is Google's, not the writing. Several questions
   within a minute gave 429 (free per-minute limit); one minute later Gemini answered again. Emergency still 112 at once.
+- Owner: "makeit faster". Google's pages: gemini-3.8-flash refuses "minimal" thinking (so every question was sent
+  twice), and gemini-3.5-flash-lite is Google's "fastest" model (minimal thinking, free plan). Changes:
+  default model gemini-3.5-flash-lite, and the model list ranks Flash-Lite first; a refused thinking level is
+  remembered; Gemini 3 models keep their own temperature; the same question in the same language is answered
+  from the server's memory for 6 hours (at most 200 answers, never stored). Tests: 430 passed.
 
 ## Exact next action
 Nothing is half finished. Forgot password, the bottom line and the AI note are online (2026-12-20).

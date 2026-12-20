@@ -3,6 +3,8 @@
 The stand-in behaves like the real library: a client closes its connection when nothing refers to it
 any more, and a closed client raises RuntimeError. That is what broke every online answer before.
 """
+import itertools
+
 import pytest
 
 from app.config.settings import settings
@@ -44,6 +46,7 @@ class _FakeModels:
         if model in self.owner["gone"]:
             raise _NotFound(f"models/{model} is not found")
         thinking = config.thinking_config
+        self.owner["attempts"].append((model, thinking.thinking_level.value if thinking else None))
         if thinking is not None and (model in self.owner["no_thinking"] or (model in self.owner["no_minimal"] and thinking.thinking_level.value == "MINIMAL")):
             raise _BadRequest("Thinking level is not supported for this model.")
         if self.owner["busy"]:
@@ -97,15 +100,25 @@ def _fake_client_class(state):
 def gemini(monkeypatch):
     from google import genai
 
-    state = {"calls": [], "gone": set(), "available": [], "lists": [], "no_thinking": set(), "no_minimal": set(), "configs": [], "busy": [], "used_up": set(), "break_after": None}
+    state = {"calls": [], "gone": set(), "available": [], "lists": [], "no_thinking": set(), "no_minimal": set(), "configs": [], "busy": [], "used_up": set(), "break_after": None, "attempts": []}
     monkeypatch.setattr(settings, "AI_PROVIDER", "gemini")
     monkeypatch.setattr(settings, "GEMINI_API_KEY", "test-gemini-key")
     monkeypatch.setattr(genai, "Client", _fake_client_class(state))
     monkeypatch.setattr(ai_service, "_found_model", None)
     monkeypatch.setattr(ai_service, "_listed_models", None)
+    monkeypatch.setattr(ai_service, "_refused_levels", set())
+    monkeypatch.setattr(ai_service, "_answers", ai_service.OrderedDict())
     monkeypatch.setattr(ai_service.time, "sleep", lambda seconds: None)
     integration_health.reset()
     return state
+
+
+_numbers = itertools.count()
+
+
+def _ask_new():
+    """A question not asked before, so that the remembered answers do not stand in for Google."""
+    return ai_service.answer(f"How can I sleep better, question {next(_numbers)}?", "en", "General Medicine")
 
 
 def test_gemini_answers_when_the_library_closes_unreferenced_clients(gemini):
@@ -129,7 +142,7 @@ def test_chat_route_marks_gemini_answers(client, gemini):
     assert res.get_json()["emergency_escalation"] is True and len(gemini["calls"]) == calls
 
 
-def test_a_retired_model_is_replaced_by_the_best_flash_model_of_the_key(gemini, monkeypatch):
+def test_a_retired_model_is_replaced_by_the_fastest_model_of_the_key(gemini, monkeypatch):
     monkeypatch.setattr(settings, "GEMINI_MODEL", "gemini-2.5-flash")
     gemini["gone"].add("gemini-2.5-flash")
     text_only = ["generateContent", "countTokens"]
@@ -144,11 +157,18 @@ def test_a_retired_model_is_replaced_by_the_best_flash_model_of_the_key(gemini, 
     ]
     first = ai_service.answer("What is a normal body temperature?", "en", "General Medicine")
     assert first["source"] == ai_service.SOURCE_GEMINI
-    assert gemini["calls"][-1][0] == "gemini-3.8-flash" and ai_service.current_model() == "gemini-3.8-flash"
-    assert integration_health.last("ai")["detail"].startswith("gemini-3.8-flash answered in ")
+    assert gemini["calls"][-1][0] == "gemini-3.5-flash-lite" and ai_service.current_model() == "gemini-3.5-flash-lite"
+    assert integration_health.last("ai")["detail"].startswith("gemini-3.5-flash-lite answered in ")
     # The next question goes straight to the model that works, without asking Google for the list again.
     ai_service.answer("How much water should I drink?", "en", "General Medicine")
-    assert len(gemini["lists"]) == 1 and gemini["calls"][-1][0] == "gemini-3.8-flash"
+    assert len(gemini["lists"]) == 1 and gemini["calls"][-1][0] == "gemini-3.5-flash-lite"
+
+
+def test_the_fastest_model_is_the_default(monkeypatch):
+    monkeypatch.delenv("GEMINI_MODEL", raising=False)
+    from app.config.settings import Settings
+
+    assert Settings().GEMINI_MODEL == "gemini-3.5-flash-lite"
 
 
 def test_without_any_usable_model_the_guide_answers_and_the_status_names_the_error(gemini):
@@ -167,24 +187,74 @@ def _level(config):
 def test_gemini_3_flash_thinks_minimally_and_other_models_as_little_as_they_allow(gemini, monkeypatch):
     for model, expected in [("gemini-3.8-flash", "MINIMAL"), ("gemini-3.5-flash-lite", "MINIMAL"), ("gemini-3.8-pro", "LOW"), ("gemini-2.5-flash", None)]:
         monkeypatch.setattr(settings, "GEMINI_MODEL", model)
-        ai_service.answer("How can I sleep better?", "en", "General Medicine")
+        _ask_new()
         assert _level(gemini["configs"][-1]) == expected, model
 
     # A model that refuses "minimal" is asked with "low"; one that refuses any setting, without it.
     monkeypatch.setattr(settings, "GEMINI_MODEL", "gemini-3.9-flash")
     gemini["no_minimal"].add("gemini-3.9-flash")
-    assert ai_service.answer("How can I sleep better?", "en", "General Medicine")["source"] == ai_service.SOURCE_GEMINI
+    assert _ask_new()["source"] == ai_service.SOURCE_GEMINI
     assert _level(gemini["configs"][-1]) == "LOW"
     gemini["no_thinking"].add("gemini-3.9-flash")
-    assert ai_service.answer("How can I sleep better?", "en", "General Medicine")["source"] == ai_service.SOURCE_GEMINI
+    assert _ask_new()["source"] == ai_service.SOURCE_GEMINI
     assert _level(gemini["configs"][-1]) is None
+
+
+def test_a_refused_thinking_level_is_tried_only_once(gemini, monkeypatch):
+    # gemini-3.8-flash refuses "minimal": only the first question pays for the refusal.
+    monkeypatch.setattr(settings, "GEMINI_MODEL", "gemini-3.8-flash")
+    gemini["no_minimal"].add("gemini-3.8-flash")
+    _ask_new()
+    assert gemini["attempts"] == [("gemini-3.8-flash", "MINIMAL"), ("gemini-3.8-flash", "LOW")]
+    _ask_new()
+    _ask_new()
+    assert gemini["attempts"][2:] == [("gemini-3.8-flash", "LOW"), ("gemini-3.8-flash", "LOW")]
+
+
+def test_gemini_3_models_keep_their_own_temperature(gemini, monkeypatch):
+    monkeypatch.setattr(settings, "GEMINI_MODEL", "gemini-3.5-flash-lite")
+    _ask_new()
+    assert gemini["configs"][-1].temperature is None
+    monkeypatch.setattr(settings, "GEMINI_MODEL", "gemini-2.5-flash")
+    _ask_new()
+    assert gemini["configs"][-1].temperature == 0.3
+
+
+def test_the_same_question_is_answered_at_once_without_asking_google_again(client, gemini):
+    first = ai_service.answer("What does HbA1c mean?", "en", "General Medicine")
+    again = ai_service.answer("  what does   HbA1c mean ", "en", "General Medicine")
+    assert first["source"] == again["source"] == ai_service.SOURCE_GEMINI and again["reply"] == first["reply"]
+    assert len(gemini["calls"]) == 1
+    # Another language is another answer.
+    ai_service.answer("What does HbA1c mean?", "hi", "General Medicine")
+    assert len(gemini["calls"]) == 2
+    # Also on the page's word-by-word route: the whole answer comes at once.
+    lines = _stream(client, _patient_headers(client), "What does HbA1c mean?")
+    assert len(lines) == 1 and lines[0]["type"] == "answer" and lines[0]["source"] == "gemini" and len(gemini["calls"]) == 2
+    # A question answered by the guide (Gemini failed) is not remembered: the next time Gemini is asked.
+    gemini["used_up"].add(settings.GEMINI_MODEL)
+    assert ai_service.answer("How much water should I drink?", "en", "General Medicine")["source"] == ai_service.SOURCE_GUIDE
+    gemini["used_up"].clear()
+    assert ai_service.answer("How much water should I drink?", "en", "General Medicine")["source"] == ai_service.SOURCE_GEMINI
+
+
+def test_remembered_answers_expire_and_are_limited(gemini, monkeypatch):
+    ai_service.answer("What does HbA1c mean?", "en", "General Medicine")
+    monkeypatch.setattr(ai_service, "_REMEMBER_SECONDS", -1)
+    ai_service.answer("What does HbA1c mean?", "en", "General Medicine")
+    assert len(gemini["calls"]) == 2
+    monkeypatch.setattr(ai_service, "_REMEMBER_SECONDS", 3600)
+    monkeypatch.setattr(ai_service, "_REMEMBER_AT_MOST", 3)
+    for _ in range(5):
+        _ask_new()
+    assert len(ai_service._answers) == 3
 
 
 def test_a_busy_model_without_another_one_gets_one_more_try(gemini):
     gemini["busy"].append(1)
-    assert ai_service.answer("How can I sleep better?", "en", "General Medicine")["source"] == ai_service.SOURCE_GEMINI
+    assert _ask_new()["source"] == ai_service.SOURCE_GEMINI
     gemini["busy"].extend([1, 1])
-    assert ai_service.answer("How can I sleep better?", "en", "General Medicine")["source"] == ai_service.SOURCE_GUIDE
+    assert _ask_new()["source"] == ai_service.SOURCE_GUIDE
     assert "code 503" in integration_health.last("ai")["detail"]
 
 
@@ -195,23 +265,23 @@ def test_when_the_model_is_busy_another_model_of_the_key_answers(gemini, monkeyp
     monkeypatch.setattr(settings, "GEMINI_MODEL", "gemini-3.8-flash")
     gemini["available"] = _TWO_FLASH_MODELS
     gemini["busy"].append(1)
-    assert ai_service.answer("How can I sleep better?", "en", "General Medicine")["source"] == ai_service.SOURCE_GEMINI
+    assert _ask_new()["source"] == ai_service.SOURCE_GEMINI
     assert gemini["calls"][-1][0] == "gemini-3.5-flash"
     assert integration_health.last("ai")["detail"].startswith("gemini-3.5-flash answered")
     # Busy is not retired: the next question goes to the configured model first again.
     assert ai_service.current_model() == "gemini-3.8-flash"
-    ai_service.answer("How can I sleep better?", "en", "General Medicine")
+    _ask_new()
     assert gemini["calls"][-1][0] == "gemini-3.8-flash"
 
 
 def test_when_the_daily_limit_of_the_model_is_used_up_another_model_answers(gemini, monkeypatch):
     monkeypatch.setattr(settings, "GEMINI_MODEL", "gemini-3.8-flash")
     gemini["used_up"].add("gemini-3.8-flash")
-    assert ai_service.answer("How can I sleep better?", "en", "General Medicine")["source"] == ai_service.SOURCE_GUIDE
+    assert _ask_new()["source"] == ai_service.SOURCE_GUIDE
     assert "code 429" in integration_health.last("ai")["detail"] and gemini["calls"] == []
     gemini["available"] = _TWO_FLASH_MODELS
     monkeypatch.setattr(ai_service, "_listed_models", None)
-    assert ai_service.answer("How can I sleep better?", "en", "General Medicine")["source"] == ai_service.SOURCE_GEMINI
+    assert _ask_new()["source"] == ai_service.SOURCE_GEMINI
     assert gemini["calls"][-1][0] == "gemini-3.5-flash"
 
 
@@ -219,7 +289,7 @@ def test_a_slow_failure_is_not_repeated(gemini, monkeypatch):
     monkeypatch.setattr(ai_service, "_QUICK_FAILURE_SECONDS", -1)
     gemini["available"] = _TWO_FLASH_MODELS
     gemini["busy"].append(1)
-    assert ai_service.answer("How can I sleep better?", "en", "General Medicine")["source"] == ai_service.SOURCE_GUIDE
+    assert _ask_new()["source"] == ai_service.SOURCE_GUIDE
     assert gemini["calls"] == [] and gemini["lists"] == []
 
 

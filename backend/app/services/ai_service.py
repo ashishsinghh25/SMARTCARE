@@ -13,6 +13,7 @@ import logging
 import re
 import threading
 import time
+from collections import OrderedDict
 from typing import Any, Iterator, Optional
 
 from app.config.settings import settings
@@ -273,7 +274,7 @@ def _error_detail(err: Exception) -> str:
 
 
 # Google retires model names (gemini-2.5-flash answered 404 in December 2026). When the configured name is
-# gone, the server asks Google which models this key may use and keeps the best Flash model it finds.
+# gone, the server asks Google which models this key may use and keeps the fastest one it finds.
 _SKIP_IN_NAME = ("preview", "exp", "tts", "image", "live", "audio", "embedding", "robotics", "computer", "native", "learnlm")
 _model_lock = threading.Lock()
 _found_model: Optional[str] = None
@@ -288,8 +289,8 @@ _listed_models: Optional[list[str]] = None
 
 
 def _candidate_models(client) -> list[str]:
-    """Text models this key may use, best first: stable Flash, then Flash-Lite, then others; newest version first.
-    Google is asked once; the list is kept until the server restarts."""
+    """Text models this key may use, fastest first: Flash-Lite ("fastest" in Google's words), then Flash, then
+    others; newest version first. Google is asked once; the list is kept until the server restarts."""
     global _listed_models
     with _model_lock:
         if _listed_models is not None:
@@ -303,7 +304,7 @@ def _candidate_models(client) -> list[str]:
 
     def rank(name: str):
         version = re.search(r"gemini-(\d+(?:\.\d+)?)", name)
-        return ("flash" in name and "lite" not in name, "flash" in name, "pro" not in name, float(version.group(1)) if version else 0.0)
+        return ("flash-lite" in name, "flash" in name, "pro" not in name, float(version.group(1)) if version else 0.0)
 
     found = sorted(names, key=rank, reverse=True)
     with _model_lock:
@@ -316,21 +317,33 @@ def _status(err: Exception) -> Optional[int]:
     return code if isinstance(code, int) else None
 
 
+_refused_levels: set[tuple[str, Optional[str]]] = set()
+
+
+def _gemini_3_or_newer(model: str) -> bool:
+    version = re.search(r"gemini-(\d+)", model)
+    return bool(version) and int(version.group(1)) >= 3
+
+
 def _thinking_levels(model: str) -> list[Optional[str]]:
     """Gemini 3 and newer think before they answer, and that thinking was most of the wait (30 to 50 seconds
     with "low"). A short health answer needs very little: "minimal" for Flash models, "low" for the others.
-    A model that refuses a level is asked with the next one; None means no thinking setting at all."""
-    version = re.search(r"gemini-(\d+)", model)
-    if not version or int(version.group(1)) < 3:
+    Some refuse "minimal" (gemini-3.8-flash does): a refused level is remembered, so that only the first
+    question after a server start pays for the refusal. None means no thinking setting at all."""
+    if not _gemini_3_or_newer(model):
         return [None]
-    return (["MINIMAL"] if "flash" in model else []) + ["LOW", None]
+    levels = (["MINIMAL"] if "flash" in model else []) + ["LOW", None]
+    with _model_lock:
+        return [level for level in levels if (model, level) not in _refused_levels] or [None]
 
 
 def _config(model: str, level: Optional[str]):
     from google.genai import types
 
     extra = {"thinking_config": types.ThinkingConfig(thinking_level=types.ThinkingLevel(level))} if level else {}
-    return types.GenerateContentConfig(system_instruction=_RULES, temperature=0.3, max_output_tokens=2048, **extra)
+    if not _gemini_3_or_newer(model):
+        extra["temperature"] = 0.3  # Gemini 3 models are meant to keep their own default temperature
+    return types.GenerateContentConfig(system_instruction=_RULES, max_output_tokens=2048, **extra)
 
 
 def _try_levels(model: str, call):
@@ -342,6 +355,8 @@ def _try_levels(model: str, call):
         except Exception as err:
             if not (_status(err) == 400 and "think" in str(err).lower() and i + 1 < len(levels)):
                 raise
+            with _model_lock:
+                _refused_levels.add((model, level))
 
 
 # Google answers "busy" (500, 503) or "limit reached" (429) within seconds. Then one other model of the key
@@ -461,16 +476,59 @@ def check_gemini() -> None:
         _generate("Reply with the single word: ready")
 
 
+# The same question in the same language gets the same answer for a few hours without asking Google again:
+# instant, and it saves the free plan's few questions per minute (the example questions are asked most).
+# Kept only in this server's memory, gone when it restarts; never written to the database or a log.
+_REMEMBER_SECONDS = 6 * 3600
+_REMEMBER_AT_MOST = 200
+_answers: "OrderedDict[tuple[str, str], tuple[float, str]]" = OrderedDict()
+
+
+def _answer_key(message: str, language: str) -> tuple[str, str]:
+    return " ".join(message.lower().split()).rstrip("?!. "), language
+
+
+def _remembered(message: str, language: str) -> Optional[str]:
+    key = _answer_key(message, language)
+    with _model_lock:
+        seen = _answers.get(key)
+        if not seen:
+            return None
+        if time.monotonic() - seen[0] > _REMEMBER_SECONDS:
+            del _answers[key]
+            return None
+        return seen[1]
+
+
+def _remember(message: str, language: str, text: str) -> None:
+    with _model_lock:
+        _answers[_answer_key(message, language)] = (time.monotonic(), text)
+        while len(_answers) > _REMEMBER_AT_MOST:
+            _answers.popitem(last=False)
+
+
+def _gemini_reply(text: str) -> dict[str, Any]:
+    return {"source": SOURCE_GEMINI, "reply": text, "title": None, "points": [], "matched": True}
+
+
 def answer(message: str, language: str, department: str) -> dict[str, Any]:
+    remembered = _remembered(message, language) if gemini_configured() else None
+    if remembered:
+        return _gemini_reply(remembered)
     text = _generate(_question(message, language, department))
     if text:
-        return {"source": SOURCE_GEMINI, "reply": text, "title": None, "points": [], "matched": True}
+        _remember(message, language, text)
+        return _gemini_reply(text)
     return _guide_reply(message, department)
 
 
 def answer_in_pieces(message: str, language: str, department: str) -> Iterator[Any]:
     """Gemini's words (str) as they are written, then the whole answer (dict), like answer() gives it.
     When Gemini fails, also halfway through, the whole answer is the guide's, and it replaces the pieces."""
+    remembered = _remembered(message, language) if gemini_configured() else None
+    if remembered:
+        yield _gemini_reply(remembered)
+        return
     pieces: list[str] = []
     finished = False
     if gemini_configured():
@@ -482,9 +540,10 @@ def answer_in_pieces(message: str, language: str, department: str) -> Iterator[A
         except Exception as err:  # whatever went wrong, the guide answers
             _record_failure(err)
             pieces = []
-    text = "".join(pieces).strip()
+    text = "".join(pieces).strip()[:4000]
     if text:
-        yield {"source": SOURCE_GEMINI, "reply": text[:4000], "title": None, "points": [], "matched": True}
+        _remember(message, language, text)
+        yield _gemini_reply(text)
         return
     if finished:
         integration_health.record("ai", False, "Gemini sent an empty answer")

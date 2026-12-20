@@ -184,7 +184,8 @@ This part was tested only with a stand-in, not with a real storage service.
 If Google retires the model name, the server picks the best Flash model of the key by itself. On the free plan Google may
 keep the questions, so the chat tells people not to type personal details. The answer appears word by word while
 Gemini writes it. When a model is busy or at its daily limit, the server asks one other model of the key; when all
-are busy, SMARTCARE's own short texts answer. **System status** shows how long the last answer took.
+are busy, SMARTCARE's own short texts answer. The server uses Google's fastest model (gemini-3.5-flash-lite) unless
+`GEMINI_MODEL` names another, and answers a question it was asked in the last 6 hours from its memory.
 
 ## Optional: send "Forgot password" e-mails
 

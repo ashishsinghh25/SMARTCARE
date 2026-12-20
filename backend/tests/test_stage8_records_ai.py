@@ -421,6 +421,8 @@ def gemini(monkeypatch):
         monkeypatch.setattr(settings, "AI_PROVIDER", "gemini")
         monkeypatch.setattr(settings, "GEMINI_API_KEY", "test-key-never-shown")
         monkeypatch.setattr(ai_service, "_client", lambda: fake)
+        # A new stand-in is a new situation at Google: answers remembered from the last one do not count.
+        monkeypatch.setattr(ai_service, "_answers", ai_service.OrderedDict())
         return fake
 
     integration_health.reset()
