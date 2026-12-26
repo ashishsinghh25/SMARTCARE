@@ -4,6 +4,7 @@ import { Ambulance, ChevronDown, ClipboardPlus, Hospital, Menu, Phone, Stethosco
 import { homeRouteFor, useAuth } from "../context/AuthContext";
 import { usePatientLink } from "../hooks/usePatientLink";
 import { BrandLockup } from "./Brand";
+import { InstallAppButton } from "./InstallAppButton";
 import { useDismiss } from "./NotificationBell";
 import { ThemeSwitch } from "./ThemeToggle";
 
@@ -129,6 +130,8 @@ export function TopBar({ before, children, wide = false }) {
           ))}
         </nav>
         <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+          {/* On a small phone there is no room next to the name: there it is in the menu. */}
+          <InstallAppButton className={wide ? "hidden sm:inline-flex" : "hidden min-[400px]:inline-flex"} />
           <ThemeSwitch className="hidden sm:inline-flex" />
           {children}
         </div>
@@ -196,6 +199,7 @@ export function PublicHeader() {
               </a>
             ))}
           </div>
+          <InstallAppButton inMenu className="mt-3 flex w-full justify-center" />
           <ExploreGroups className="mt-5 grid gap-5 sm:grid-cols-3" />
           <div className="mt-5 flex items-center justify-between rounded-xl border border-sc-border bg-sc-surface px-4 py-2.5 text-sm font-medium sm:hidden">
             Light or dark <ThemeSwitch />

@@ -2,7 +2,10 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import "leaflet/dist/leaflet.css";
 import App from "./App";
+import { startInstallSupport } from "./services/installApp";
 import "./styles/index.css";
+
+startInstallSupport();
 
 document.getElementById("web-font")?.setAttribute("media", "all");
 

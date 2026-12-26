@@ -5,6 +5,7 @@ import { effectiveRole, useAuth } from "../context/AuthContext";
 import { Avatar } from "./Avatar";
 import { NotificationBell, useDismiss } from "./NotificationBell";
 import { ProjectCredit } from "./PublicFooter";
+import { InstallAppButton } from "./InstallAppButton";
 import { TopBar } from "./PublicHeader";
 import { outlineButton, PhotoBand, SectionHead } from "./Sections";
 import { ThemeSwitch } from "./ThemeToggle";
@@ -68,6 +69,7 @@ function SidePanel({ navItems, activeTab, onSelect, onLogout, showEmergency }) {
             </div>
           </div>
         )}
+        <InstallAppButton inMenu className="flex w-full justify-center sm:hidden" />
         <button type="button" onClick={onLogout} className="flex w-full items-center justify-center gap-2 rounded-full py-2 text-xs font-semibold text-sc-muted hover:bg-sc-elevated hover:text-sc-text">
           <LogOut className="h-4 w-4" /> Sign out
         </button>
