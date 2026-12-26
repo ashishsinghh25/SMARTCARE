@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Ambulance, Building2, FlaskConical, Pill, Stethoscope, User, Users } from "lucide-react";
+import { GoogleSignInButton } from "../components/GoogleSignInButton";
 import { PublicFooter } from "../components/PublicFooter";
 import { PublicHeader } from "../components/PublicHeader";
 import { SectionHead } from "../components/Sections";
@@ -179,6 +180,7 @@ export function RegisterPage() {
             <button type="submit" disabled={loading} className="h-12 w-full rounded-full bg-sc-primary text-sm font-semibold text-white hover:bg-sc-primary-hover disabled:opacity-60">
               {loading ? "Creating your account..." : "Create account"}
             </button>
+            {role === "patient" && <GoogleSignInButton text="signup_with" onSignedIn={(user) => navigate(homeRouteFor(user))} />}
           </div>
         </form>
       </main>

@@ -24,6 +24,7 @@ from sqlalchemy import text
 from app.config.settings import settings
 from app.db.models import AmbulanceLocation, AmbulanceUnit
 from app.db.session import engine, get_db_session
+from app.services.google_signin_service import google_signin_configured
 from app.services import ai_service, consultation_service, email_service, integration_health, ocr_service
 from app.services.abdm_hfr_service import abdm_hfr_client
 from app.services.firebase_service import firebase_gw
@@ -278,6 +279,15 @@ def _email() -> dict[str, Any]:
     return _by_last_call("email", name, "Brevo accepted the last password reset e-mail.", "A Super Admin can make a reset link in Users and roles.")
 
 
+def _google_signin() -> dict[str, Any]:
+    name = "Continue with Google (patients)"
+    if not google_signin_configured():
+        return _item("google_signin", name, NOT_CONFIGURED, "No Google client ID is set, so the button is not shown. Everybody signs in with a password.")
+    if not integration_health.last("google_signin"):
+        return _item("google_signin", name, DEMO, "Set up, but nobody has signed in with Google since the server started.")
+    return _by_last_call("google_signin", name, "Google confirmed the last sign-in.", "Patients can sign in with their password.")
+
+
 def _firebase() -> dict[str, Any]:
     if settings.FIREBASE_MODE != "live":
         return _item("firebase", "Firebase", NOT_CONFIGURED, "Not used. Accounts and data are kept in SMARTCARE's own database.")
@@ -320,6 +330,7 @@ def integration_list() -> list[dict[str, Any]]:
         _video(),
         _item("notifications", "Notifications in the app", LIVE, "Messages appear under the bell. They need no outside service."),
         _email(),
+        _google_signin(),
         _item("messaging", "SMS and push messages", NOT_CONFIGURED, "No sending service is connected. No SMS or push message is sent."),
         _firebase(),
         _storage(),

@@ -101,6 +101,17 @@ export function AuthProvider({ children }) {
     return res.user;
   };
 
+  // Continue with Google: the server checks Google's signed note and signs in (or creates) a patient account.
+  const signInWithGoogle = async (credential) => {
+    const res = await apiFetch("/auth/google", { method: "POST", auth: false, body: JSON.stringify({ credential }) });
+    setToken(res.access_token);
+    setUser(res.user);
+    setConnectionError(null);
+    setSessionNotice(null);
+    applyAccountTheme(res.user);
+    return { user: res.user, newAccount: Boolean(res.new_account) };
+  };
+
   // After the user edits their own account (PATCH /auth/profile) the server returns the new copy.
   const updateUser = (next) => {
     if (next) setUser(next);
@@ -134,7 +145,7 @@ export function AuthProvider({ children }) {
 
   return (
     <AuthContext.Provider
-      value={{ user, loading, connectionError, sessionNotice, login, register, logout, refresh, updateUser }}
+      value={{ user, loading, connectionError, sessionNotice, login, register, signInWithGoogle, logout, refresh, updateUser }}
     >
       {children}
     </AuthContext.Provider>

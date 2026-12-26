@@ -430,3 +430,18 @@ Requirements: `docs/master_brief.md` sections 24, 25, 27, 28.
 Nothing is half finished. Forgot password, the bottom line and the AI note are online (2026-12-20).
 Open for the owner: the points under "Needs the owner". Possible next work, only if the owner wants it:
 online storage for uploaded records, a Brevo account for reset e-mails, the old e-mail in the Android app.
+
+## Server awake, install as an app, Continue with Google (2026-12-26)
+
+- Owner set up an UptimeRobot monitor on `/api/health/live` every 5 minutes (that route never touches the database,
+  so Neon still sleeps). Checked 2026-12-26: the server answered in 0.6 s after days without our visits.
+- Install as an app: `web/public/manifest.webmanifest`, icons (any, maskable, Apple), `web/public/sw.js` (keeps no copy
+  of the site; only `offline.html` with 112 and 108). "Install app" button in the top bar from 400 px, in the phone
+  menus below that; shown only when Chrome or Edge offers to install. Edge reported no installability errors.
+- Continue with Google (patients only): `POST /api/auth/google` checks Google's signed ID token (signature, audience
+  GOOGLE_CLIENT_ID, issuer, expiry, verified e-mail) with google-auth (already installed with google-genai).
+  New e-mail: new patient account; existing patient: signed in; staff, admins, demo and closed accounts: refused;
+  an address linked to another Google account: refused. `GET /api/auth/google/config` tells the page whether to
+  show Google's button. CSP allows only Google's sign-in addresses. Needs the owner's GOOGLE_CLIENT_ID in Render.
+- Tests: 441 passed; browser tests: install 16/16 + offline 3/3; Google 14/14 (Google's real button loads under the
+  real security headers; the sign-in flow with a stand-in for Google's button).

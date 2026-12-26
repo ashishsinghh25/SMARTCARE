@@ -25,6 +25,7 @@ from app.services.firebase_service import firebase_gw
 from app.services.partner_service import notify, notify_admins
 from app.utils.validation import profile_fields_problem
 from app.services.email_service import EmailNotSent, email_configured
+from app.services.google_signin_service import GoogleSigninRefused, google_identity, google_signin_configured
 from app.services.password_reset_service import (
     cancel_links_of,
     create_link_token,
@@ -191,24 +192,7 @@ def register():
             },
         )
     elif role == ROLE_PATIENT:
-        store.set_doc(
-            "patient_profiles",
-            user_id,
-            {
-                "user_id": user_id,
-                "date_of_birth": data.get("date_of_birth"),
-                "gender": data.get("gender"),
-                "address": data.get("address"),
-                "emergency_contacts": data.get("emergency_contacts") or [],
-                "abha_id": data.get("abha_id"),
-                "medical_history": data.get("medical_history", ""),
-                "allergies": data.get("allergies") or [],
-                "blood_group": data.get("blood_group"),
-                "emergency_qr_enabled": True,
-                "data_classification": DATA_USER_ENTERED,
-            },
-        )
-        ensure_profile(user_id)  # adds the emergency QR code
+        _start_patient_profile(user_id, data)
     elif role == ROLE_DOCTOR:
         doc_id = f"doc-{uuid.uuid4().hex[:10]}"
         store.set_doc(
@@ -297,6 +281,106 @@ def register():
     log_audit(actor_user_id=user_id, actor_role=role, action="USER_REGISTERED", resource_type="user", resource_id=user_id)
     token = create_access_token(user_id, role)
     return jsonify({"access_token": token, "user": public_user_view(user)}), 201
+
+
+def _start_patient_profile(user_id: str, data: dict) -> None:
+    """The health profile of a new patient account (registration form or Google), with its emergency QR code."""
+    firebase_gw.store.set_doc(
+        "patient_profiles",
+        user_id,
+        {
+            "user_id": user_id,
+            "date_of_birth": data.get("date_of_birth"),
+            "gender": data.get("gender"),
+            "address": data.get("address"),
+            "emergency_contacts": data.get("emergency_contacts") or [],
+            "abha_id": data.get("abha_id"),
+            "medical_history": data.get("medical_history", ""),
+            "allergies": data.get("allergies") or [],
+            "blood_group": data.get("blood_group"),
+            "emergency_qr_enabled": True,
+            "data_classification": DATA_USER_ENTERED,
+        },
+    )
+    ensure_profile(user_id)  # adds the emergency QR code
+
+
+@auth_bp.get("/google/config")
+def google_config():
+    """Whether "Continue with Google" is set up, and the client ID that Google's button needs (not a secret)."""
+    configured = google_signin_configured()
+    return jsonify({"configured": configured, "client_id": settings.GOOGLE_CLIENT_ID if configured else None}), 200
+
+
+@auth_bp.post("/google")
+def google_signin():
+    """Continue with Google, for patients: signs in the patient account with Google's verified e-mail address,
+    or makes a new patient account. Staff and administrators always sign in with their password."""
+    limited = check_limits([("google:ip", client_ip(), 30, 600)], "Google sign-in attempts")
+    if limited is not None:
+        return limited
+    if not google_signin_configured():
+        return jsonify(
+            {"error": "Sign-in with Google is not set up on this server.", "error_code": "GOOGLE_SIGNIN_NOT_CONFIGURED", "integration_status": "NOT_CONFIGURED"}
+        ), 503
+    try:
+        google = google_identity((request.get_json(silent=True) or {}).get("credential"))
+    except GoogleSigninRefused as refused:
+        return jsonify({"error": refused.message, "error_code": refused.code}), refused.status
+
+    user = find_user_by_identifier(google["email"])
+    created = user is None
+    if created:
+        limited = check_limits([("register:ip", client_ip(), settings.REGISTRATIONS_PER_HOUR, 3600)], "registration attempts")
+        if limited is not None:
+            return limited
+        user_id = f"user-{uuid.uuid4().hex[:12]}"
+        user = create_user(
+            user_id=user_id,
+            email=google["email"],
+            phone=None,
+            # Nobody knows this password: the person signs in with Google, or sets a password with "Forgot password".
+            password_hash=hash_password(secrets.token_urlsafe(32)),
+            full_name=google["name"],
+            role=ROLE_PATIENT,
+            verification_status="verified",
+            is_verified=True,
+            extra={"data_classification": DATA_USER_ENTERED, "google_account": google["account"], "signed_up_with": "google"},
+        )
+        _start_patient_profile(user_id, {})
+    else:
+        refused = _google_refusal(user, google)
+        if refused is not None:
+            return refused
+        if not user.get("google_account"):
+            user = update_user(user["id"], {"google_account": google["account"]}) or user
+
+    log_audit(
+        actor_user_id=user["id"],
+        actor_role=user["role"],
+        action="USER_REGISTERED" if created else "USER_LOGIN",
+        resource_type="user",
+        resource_id=user["id"],
+        metadata={"method": "google"},
+    )
+    token = create_access_token(user["id"], user["role"], {"pwv": password_version(user)})
+    return jsonify({"access_token": token, "user": public_user_view(user), "new_account": created}), 201 if created else 200
+
+
+def _google_refusal(user: dict, google: dict):
+    if user["email"] in DEMO_EMAILS:
+        return jsonify({"error": "The demo accounts sign in with their password.", "error_code": "GOOGLE_SIGNIN_PATIENTS_ONLY"}), 403
+    if not user.get("is_active", True):
+        return jsonify({"error": "Account deactivated", "error_code": "ACCOUNT_INACTIVE"}), 403
+    if user["role"] != ROLE_PATIENT or set(user.get("approved_roles") or [user["role"]]) != {ROLE_PATIENT}:
+        return jsonify(
+            {"error": "Continue with Google is for patient accounts. Doctors, staff and administrators sign in with their password.", "error_code": "GOOGLE_SIGNIN_PATIENTS_ONLY"}
+        ), 403
+    if user.get("google_account") and user["google_account"] != google["account"]:
+        return jsonify(
+            {"error": "This e-mail address is linked to another Google account. Please sign in with your password.", "error_code": "GOOGLE_ACCOUNT_MISMATCH"}
+        ), 403
+    return None
 
 
 @auth_bp.post("/login")

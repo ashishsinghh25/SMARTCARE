@@ -216,6 +216,9 @@ class Settings:
     # E-mail through Brevo's web API (Render's free plan blocks normal SMTP mail). Both values are needed;
     # MAIL_FROM_EMAIL must be a sender address confirmed in the Brevo account. Empty: no e-mail is sent.
     BREVO_API_KEY: str = os.getenv("BREVO_API_KEY", "").strip()
+    # "Continue with Google" for patients: the OAuth client ID (Web application) from Google Cloud Console.
+    # Not a secret: Google shows it in every sign-in window. Empty: the button is not shown.
+    GOOGLE_CLIENT_ID: str = os.getenv("GOOGLE_CLIENT_ID", "").strip()
     MAIL_FROM_EMAIL: str = os.getenv("MAIL_FROM_EMAIL", "").strip()
     MAIL_FROM_NAME: str = os.getenv("MAIL_FROM_NAME", "SMARTCARE").strip() or "SMARTCARE"
     # Largest accepted request body, in megabytes (medical record uploads allow up to 15 MB of file).

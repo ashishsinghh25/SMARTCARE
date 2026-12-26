@@ -187,6 +187,24 @@ Gemini writes it. When a model is busy or at its daily limit, the server asks on
 are busy, SMARTCARE's own short texts answer. The server uses Google's fastest model (gemini-3.5-flash-lite) unless
 `GEMINI_MODEL` names another, and answers a question it was asked in the last 6 hours from its memory.
 
+## Optional: "Continue with Google" for patients
+
+Free. Takes about 10 minutes, in your own Google account.
+
+1. Open console.cloud.google.com and make a project (for example "SMARTCARE").
+2. **APIs and services > OAuth consent screen** (or **Google Auth Platform > Branding**): app name SMARTCARE, your
+   e-mail as support and developer contact, user type **External**. Then **Publish app** (Audience), so that
+   everybody can sign in, not only test users. Only name, e-mail and profile picture are asked for, so Google
+   does not need to check the app first.
+3. **Credentials > Create credentials > OAuth client ID**: type **Web application**. Under **Authorized JavaScript
+   origins** add `https://smartcare-tan.vercel.app` (and `http://localhost:5173` for your own computer).
+   No redirect address is needed.
+4. Copy the **Client ID** (it ends in `.apps.googleusercontent.com`; it is not a secret).
+5. In Render, under **Environment**, add `GOOGLE_CLIENT_ID` = the client ID. Save, rebuild and deploy.
+
+The button then appears on the sign-in page and, for patients, on the new account page. Doctors, staff and
+administrators always sign in with their password. **System status** shows "Continue with Google".
+
 ## Optional: send "Forgot password" e-mails
 
 "Forgot password" works without this step: a Super Admin opens **Users and roles**, clicks **Reset link** next to the

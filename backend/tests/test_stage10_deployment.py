@@ -259,7 +259,8 @@ def test_deployment_files_fit_the_app(app):
     assert pages.fullmatch("/dashboard/patient") and pages.fullmatch("/emergency")
     assert not pages.fullmatch("/assets/old.js") and not pages.fullmatch("/api/health")  # a missing file must stay missing
     headers = {h["key"]: h["value"] for h in vercel["headers"][0]["headers"]}
-    assert "script-src 'self';" in headers["Content-Security-Policy"]
+    # Only the site's own scripts, and Google's sign-in script for "Continue with Google": no inline script, no wildcard.
+    assert "script-src 'self' https://accounts.google.com/gsi/client;" in headers["Content-Security-Policy"]
     assert "camera=(self)" in headers["Permissions-Policy"]
 
 

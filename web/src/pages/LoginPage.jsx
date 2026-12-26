@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Eye, EyeOff } from "lucide-react";
 import { AuthNotice, AuthShell, authButton, authInput as input } from "../components/AuthShell";
+import { GoogleSignInButton } from "../components/GoogleSignInButton";
 import { homeRouteFor, useAuth } from "../context/AuthContext";
 
 export function LoginPage() {
@@ -66,6 +67,9 @@ export function LoginPage() {
           {loading ? "Signing in..." : "Sign in"}
         </button>
       </form>
+      <div className="mt-6">
+        <GoogleSignInButton onSignedIn={(user) => navigate(state?.from || homeRouteFor(user))} />
+      </div>
     </AuthShell>
   );
 }
