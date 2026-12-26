@@ -445,3 +445,6 @@ online storage for uploaded records, a Brevo account for reset e-mails, the old 
   show Google's button. CSP allows only Google's sign-in addresses. Needs the owner's GOOGLE_CLIENT_ID in Render.
 - Tests: 441 passed; browser tests: install 16/16 + offline 3/3; Google 14/14 (Google's real button loads under the
   real security headers; the sign-in flow with a stand-in for Google's button).
+- Online since push 2e2bfbb (2026-12-26): owner's GOOGLE_CLIENT_ID is read by the server; live sign-in page shows Google's
+  button with no security-rule errors; Edge: live site installable, Install app button shown. A real Google sign-in
+  is left to the owner (needs a real Google account).
