@@ -101,9 +101,10 @@ export function AuthProvider({ children }) {
     return res.user;
   };
 
-  // Continue with Google: the server checks Google's signed note and signs in (or creates) a patient account.
-  const signInWithGoogle = async (credential) => {
-    const res = await apiFetch("/auth/google", { method: "POST", auth: false, body: JSON.stringify({ credential }) });
+  // Continue with Google: the server checks Google's answer ({access_token} from SMARTCARE's Google button) and
+  // signs in, or creates, a patient account.
+  const signInWithGoogle = async (answer) => {
+    const res = await apiFetch("/auth/google", { method: "POST", auth: false, body: JSON.stringify(answer) });
     setToken(res.access_token);
     setUser(res.user);
     setConnectionError(null);

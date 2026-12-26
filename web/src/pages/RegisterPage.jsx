@@ -180,7 +180,7 @@ export function RegisterPage() {
             <button type="submit" disabled={loading} className="h-12 w-full rounded-full bg-sc-primary text-sm font-semibold text-white hover:bg-sc-primary-hover disabled:opacity-60">
               {loading ? "Creating your account..." : "Create account"}
             </button>
-            {role === "patient" && <GoogleSignInButton text="signup_with" onSignedIn={(user) => navigate(homeRouteFor(user))} />}
+            {role === "patient" && <GoogleSignInButton signUp onSignedIn={(user) => navigate(homeRouteFor(user))} />}
           </div>
         </form>
       </main>

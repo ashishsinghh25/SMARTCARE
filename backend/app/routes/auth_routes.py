@@ -25,7 +25,12 @@ from app.services.firebase_service import firebase_gw
 from app.services.partner_service import notify, notify_admins
 from app.utils.validation import profile_fields_problem
 from app.services.email_service import EmailNotSent, email_configured
-from app.services.google_signin_service import GoogleSigninRefused, google_identity, google_signin_configured
+from app.services.google_signin_service import (
+    GoogleSigninRefused,
+    google_identity,
+    google_identity_from_access_token,
+    google_signin_configured,
+)
 from app.services.password_reset_service import (
     cancel_links_of,
     create_link_token,
@@ -323,8 +328,10 @@ def google_signin():
         return jsonify(
             {"error": "Sign-in with Google is not set up on this server.", "error_code": "GOOGLE_SIGNIN_NOT_CONFIGURED", "integration_status": "NOT_CONFIGURED"}
         ), 503
+    data = request.get_json(silent=True) or {}
     try:
-        google = google_identity((request.get_json(silent=True) or {}).get("credential"))
+        # SMARTCARE's own button sends an access token; Google's ready-made button sends an ID token ("credential").
+        google = google_identity_from_access_token(data["access_token"]) if data.get("access_token") else google_identity(data.get("credential"))
     except GoogleSigninRefused as refused:
         return jsonify({"error": refused.message, "error_code": refused.code}), refused.status
 

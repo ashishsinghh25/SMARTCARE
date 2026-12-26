@@ -448,3 +448,10 @@ online storage for uploaded records, a Brevo account for reset e-mails, the old 
 - Online since push 2e2bfbb (2026-12-26): owner's GOOGLE_CLIENT_ID is read by the server; live sign-in page shows Google's
   button with no security-rule errors; Edge: live site installable, Install app button shown. A real Google sign-in
   is left to the owner (needs a real Google account).
+- Google button matches the site (owner asked "UI should match"): our own button, same size, shape and font as
+  "Sign in", Google's light and dark button colours and the standard G. It opens Google's account chooser with
+  Google's token client (scope "openid email profile"); the server checks the access token with Google
+  (`tokeninfo`: audience must be our GOOGLE_CLIENT_ID and not expired; `userinfo`: same account, verified e-mail).
+  The old ID-token path still works. Register shows "Sign up with Google" for patients only.
+- Tests: 451 passed (Google 21/21); browser 16/16 (same width, height and corners as Sign in in light and dark,
+  real Google window opens under the live security headers, closing it shows no error, phone width fits).

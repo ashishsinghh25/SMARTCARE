@@ -156,3 +156,77 @@ def test_when_google_cannot_be_reached_the_person_is_told(client, monkeypatch):
     monkeypatch.setattr(google_requests, "Request", Down)
     res = _sign_in(client, token())
     assert res.status_code == 503 and res.get_json()["error_code"] == "GOOGLE_UNREACHABLE"
+
+
+# --- SMARTCARE's own button: an access token, checked with Google's tokeninfo and userinfo --------------------
+ACCESS_TOKEN = "ya29.a0-test-access-token-" + "x" * 40
+
+
+class _GoogleAnswer:
+    def __init__(self, status, body):
+        self.status_code, self._body = status, body
+
+    def json(self):
+        return self._body
+
+
+@pytest.fixture
+def google_api(monkeypatch):
+    """Google's tokeninfo and userinfo, as a dictionary the test can change. Every call is recorded."""
+    seen = {"tokeninfo": (200, {"aud": CLIENT_ID, "azp": CLIENT_ID, "sub": "5001", "expires_in": "3599", "scope": "openid email profile"}),
+            "userinfo": (200, {"sub": "5001", "email": "own.button@gmail.com", "email_verified": True, "name": "Kiran Shetty"}),
+            "calls": []}
+
+    def fake_get(url, timeout=None, params=None, headers=None):
+        seen["calls"].append(url)
+        if seen.get("down"):
+            raise google_signin_service.requests.ConnectionError("no network")
+        if url == google_signin_service.TOKENINFO_URL:
+            assert params == {"access_token": ACCESS_TOKEN}
+            return _GoogleAnswer(*seen["tokeninfo"])
+        assert url == google_signin_service.USERINFO_URL and headers == {"Authorization": f"Bearer {ACCESS_TOKEN}"}
+        return _GoogleAnswer(*seen["userinfo"])
+
+    monkeypatch.setattr(settings, "GOOGLE_CLIENT_ID", CLIENT_ID)
+    monkeypatch.setattr(google_signin_service.requests, "get", fake_get)
+    integration_health.reset()
+    return seen
+
+
+def _own_button(client, token=ACCESS_TOKEN):
+    return client.post("/api/auth/google", json={"access_token": token})
+
+
+def test_own_button_signs_in_with_the_account_google_confirms(client, google_api):
+    google_api["userinfo"][1]["email"] = f"kiran.{uuid.uuid4().hex[:8]}@gmail.com"
+    res = _own_button(client)
+    body = res.get_json()
+    assert res.status_code == 201 and body["new_account"] is True and body["user"]["full_name"] == "Kiran Shetty"
+    assert google_api["calls"] == [google_signin_service.TOKENINFO_URL, google_signin_service.USERINFO_URL]
+    again = _own_button(client)
+    assert again.status_code == 200 and again.get_json()["user"]["id"] == body["user"]["id"]
+
+
+@pytest.mark.parametrize(
+    "change, status, code",
+    [
+        (lambda g: g.update(tokeninfo=(200, {**g["tokeninfo"][1], "aud": "another-app.apps.googleusercontent.com"})), 401, "GOOGLE_TOKEN_INVALID"),
+        (lambda g: g.update(tokeninfo=(200, {**g["tokeninfo"][1], "expires_in": "0"})), 401, "GOOGLE_TOKEN_INVALID"),
+        (lambda g: g.update(tokeninfo=(400, {"error_description": "Invalid Value"})), 401, "GOOGLE_TOKEN_INVALID"),
+        (lambda g: g.update(userinfo=(200, {**g["userinfo"][1], "sub": "9999"})), 401, "GOOGLE_TOKEN_INVALID"),
+        (lambda g: g.update(userinfo=(401, {})), 401, "GOOGLE_TOKEN_INVALID"),
+        (lambda g: g.update(userinfo=(200, {**g["userinfo"][1], "email_verified": False})), 403, "GOOGLE_EMAIL_NOT_VERIFIED"),
+        (lambda g: g.update(tokeninfo=(503, {})), 503, "GOOGLE_UNREACHABLE"),
+        (lambda g: g.update(down=True), 503, "GOOGLE_UNREACHABLE"),
+    ],
+)
+def test_own_button_tokens_google_does_not_confirm_for_smartcare_are_refused(client, google_api, change, status, code):
+    change(google_api)
+    res = _own_button(client)
+    assert res.status_code == status and res.get_json()["error_code"] == code and "access_token" not in res.get_json()
+
+
+def test_own_button_odd_tokens_never_reach_google(client, google_api):
+    for token in ["short", "has spaces in it but is long enough", "<script>alert(1)</script>" * 3]:
+        assert _own_button(client, token).status_code == 401
+    assert google_api["calls"] == []
